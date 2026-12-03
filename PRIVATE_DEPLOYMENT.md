@@ -52,15 +52,15 @@ npm run verify
 
 Do not use `merge=ours` or `assume-unchanged`, which can hide upstream fixes. Verify CI status, the Cloudflare deployment version and the live endpoint independently.
 
-## Dependency and runtime maintenance recorded on 2026-11-17
+## Dependency and runtime maintenance recorded on 2026-12-03
 
-The four deployment override paths above remain intentional fork customizations. Shared dependency manifests and lockfiles match `workHMZ/EdgeKintai` commit `4146074` (print styles, README screenshots and dependency updates on top of `2.9.1`) byte-for-byte:
+The four deployment override paths above remain intentional fork customizations. Shared dependency manifests and lockfiles match `workHMZ/EdgeKintai` commit `66e645c` (December dependency and security updates on top of `2.9.1`) byte-for-byte:
 
-- `wrangler` `^4.163.0` (`undici` `7.30.1`) and `@cloudflare/vitest-plugin` `^1.8.3` (`zod` `4.6.6`) resolve patched versions natively, so no scoped overrides are needed. `hono` is `^4.13.19`, `eslint` `^10.15.0` and `@cloudflare/workers-types` `^5.20261116.1`.
-- The `minimatch` override was removed on 2026-11-17: ESLint 10.15 requires `minimatch ^11.0.5` and the lockfile resolves `11.0.9`, which patches [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) (`npm audit`: 0 vulnerabilities).
-- `wrangler.jsonc` aligns `compatibility_date` (`2026-11-10`), `upload_source_maps` and `observability` (`redact_query_string`, `logs`, `traces`) with upstream while retaining the personal Worker/account/D1/Origin settings.
-- `.nvmrc` pins Node `24.22.1`; `package.json` keeps `engines.node` at `>=24.22.1 <25`. Node `24.22.3` is the latest 24.x; the floor stays at `24.22.1`, matching the `NODE_VERSION=24.22.1` build variable documented in `README.md`.
-- The CI workflow pins `actions/setup-node` to `v7.1.0` and `actions/checkout` to `v7.0.1` by commit SHA.
+- `wrangler` `^4.171.0` and `@cloudflare/vitest-plugin` `^1.10.3` share `miniflare` `5.20261201.0-beta`, which pins `ws` `8.23.1` and patches [GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr) natively (`undici` `7.30.2`, `zod` `4.6.6`), so no scoped overrides are needed. `hono` is `^4.13.23`, `vitest` `^5.1.2` and `@cloudflare/workers-types` `^5.20261202.1`.
+- `eslint` `^10.16.0` resolves `cross-spawn` `7.1.2`, which patches [GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m), and `minimatch` `11.0.10` within its `^11.0.5` range; the `minimatch` override removed on 2026-11-17 stays removed (`npm audit`: 0 vulnerabilities).
+- `wrangler.jsonc` keeps `compatibility_date` (`2026-11-10`), `upload_source_maps` and `observability` (`redact_query_string`, `logs`, `traces`) aligned with upstream while retaining the personal Worker/account/D1/Origin settings. This update does not change `compatibility_date`.
+- `.nvmrc` pins Node `24.22.1`; `package.json` keeps `engines.node` at `>=24.22.1 <25`. Node `24.23.0` is the latest 24.x; the floor stays at `24.22.1`, matching the `NODE_VERSION=24.22.1` build variable documented in `README.md`.
+- The CI workflow pins `actions/setup-node` to `v7.2.0` and `actions/checkout` to `v7.0.1` by commit SHA.
 
 On the next upstream merge, review `package.json` and `package-lock.json` alongside the four override paths, keep both repositories' manifests and lockfiles aligned using npm, inspect `npm audit`, and run `npm run verify` plus `npm run deploy:dry-run`.
 
