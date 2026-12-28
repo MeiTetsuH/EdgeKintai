@@ -2,7 +2,12 @@ import { Hono } from 'hono';
 import { authMiddleware, type AuthEnv } from '../middleware/auth';
 import type { Attendance, TransportMode, TransportTripType, WorkType } from '../types';
 import { getUserAttendanceDefaults, getUserCommuteDefaults } from '../utils/config';
-import { buildHolidayMap, getHolidayData } from '../utils/holidays';
+import {
+  buildHolidayMap,
+  getHolidayData,
+  scheduleBackgroundMaintenance,
+  tryGetExecutionContext,
+} from '../utils/holidays';
 import { buildMonthlySummary } from '../utils/summary';
 import {
   dayOfWeek,
@@ -119,6 +124,10 @@ attendance.get('/today', async (c) => {
   const staleRecord = isStaleRecentAttendance(recentOpenRecord, date, currentTime)
     ? recentOpenRecord
     : null;
+  scheduleBackgroundMaintenance(c.env, tryGetExecutionContext(c), {
+    observedHolidayData: holidayData,
+    now,
+  });
   const activeRecord = staleRecord ? null : recentOpenRecord;
   const holidayName = buildHolidayMap(holidayData.holidays).get(date) ?? null;
   const commuteDefaults = getUserCommuteDefaults(c.env, user);
@@ -327,7 +336,11 @@ attendance.post('/clock-out', async (c) => {
 
 attendance.get('/:year/:month', async (c) => {
   const { year, month } = yearMonthValues(c.req.param('year'), c.req.param('month'));
-  return c.json(await buildMonthlySummary(c.env, c.get('user'), year, month));
+  const summary = await buildMonthlySummary(c.env, c.get('user'), year, month);
+  scheduleBackgroundMaintenance(c.env, tryGetExecutionContext(c), {
+    observedHolidayData: summary.holiday_data,
+  });
+  return c.json(summary);
 });
 
 attendance.put('/:date', async (c) => {

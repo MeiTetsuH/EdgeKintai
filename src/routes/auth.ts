@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import type { User } from '../types';
 import { stringifyAuditJson, userAuditStatement } from '../utils/audit';
 import { getPublicConfig } from '../utils/config';
+import { scheduleBackgroundMaintenance, tryGetExecutionContext } from '../utils/holidays';
 import { hashPassword, verifyPassword, verifySecret } from '../utils/password';
 import { checkRateLimit } from '../utils/rate-limit';
 import { toSqliteDateTime } from '../utils/time';
@@ -265,6 +266,9 @@ auth.post('/setup', async (c) => {
 
   const session = await createSession(c.env, user.id, user.auth_version);
   if (!session) throw new Error('Initial session creation failed');
+  scheduleBackgroundMaintenance(c.env, tryGetExecutionContext(c), {
+    forceSessionPurge: true,
+  });
   return c.json(
     { success: true, user: toPublicUser(user) },
     201,
@@ -320,6 +324,9 @@ auth.post('/login', async (c) => {
   if (!session) {
     return c.json({ error: 'ログイン状態が更新されました。もう一度お試しください' }, 409);
   }
+  scheduleBackgroundMaintenance(c.env, tryGetExecutionContext(c), {
+    forceSessionPurge: true,
+  });
   return c.json(
     { success: true, user: toPublicUser(row) },
     200,

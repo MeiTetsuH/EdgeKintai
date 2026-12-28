@@ -8,9 +8,11 @@ const OFFICIAL_DATE_HEADER = '国民の祝日・休日月日';
 const OFFICIAL_NAME_HEADER = '国民の祝日・休日名称';
 const OFFICIAL_SOURCE = 'official-csv';
 
-// The scheduled refresh runs weekly. Allow one extra day before reporting that
-// an otherwise valid cache is stale, so a short source outage is visible to the
-// caller without discarding the last known-good official data.
+// Official holidays refresh lazily in the background once the cache is 7 days
+// old (or if an optional weekly cron runs). Allow 8 days before reporting that
+// an otherwise valid cache is stale, so routine weekly visits refresh it ahead
+// of time without discarding the last known-good official data.
+const LAZY_REFRESH_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000;
 const CACHE_FRESH_MS = 8 * 24 * 60 * 60 * 1000;
 const MIN_HOLIDAYS_PER_YEAR = 16;
 const MAX_HOLIDAYS_PER_YEAR = 25;
@@ -566,4 +568,182 @@ export function buildHolidayMap(holidays: readonly Holiday[]): Map<string, strin
   const map = new Map<string, string>();
   for (const holiday of holidays) map.set(holiday.date_str, holiday.name_ja);
   return map;
+}
+
+export interface BackgroundMaintenanceOptions {
+  observedHolidayData?: Pick<HolidayData, 'source' | 'synced_at'> & { year: number };
+  forceSessionPurge?: boolean;
+  now?: Date;
+}
+
+type LazyMaintenanceBindings = CloudflareBindings & {
+  LAZY_MAINTENANCE_ENABLED?: string;
+  TEST_MIGRATIONS?: unknown;
+};
+
+let inFlightMaintenance: Promise<void> | null = null;
+
+function isLazyMaintenanceEnabled(env: CloudflareBindings): boolean {
+  const bindings = env as LazyMaintenanceBindings;
+  if (bindings.LAZY_MAINTENANCE_ENABLED === 'false') return false;
+  if (bindings.LAZY_MAINTENANCE_ENABLED === 'true') return true;
+  // Hermetic Vitest runs inject TEST_MIGRATIONS and clear D1 before every test;
+  // keep them offline unless a test explicitly opts into lazy maintenance.
+  return !('TEST_MIGRATIONS' in bindings);
+}
+
+function isCurrentYearHolidayRefreshDue(
+  observed: Pick<HolidayData, 'source' | 'synced_at'>,
+  now: Date,
+): boolean {
+  if (observed.source !== 'cache') return true;
+  const syncedTimestamp = parseDatabaseTimestamp(observed.synced_at);
+  return (
+    syncedTimestamp === null
+    || now.getTime() - syncedTimestamp >= LAZY_REFRESH_INTERVAL_MS
+    || now.getTime() < syncedTimestamp
+  );
+}
+
+export async function purgeExpiredSessions(env: CloudflareBindings): Promise<void> {
+  await env.DB.prepare("DELETE FROM sessions WHERE expires_at <= datetime('now')").run();
+}
+
+async function shouldSyncCurrentHolidaysFromDb(
+  env: CloudflareBindings,
+  currentYear: number,
+  now: Date,
+): Promise<boolean> {
+  const [recentFailure, state] = await Promise.all([
+    env.DB.prepare(
+      `SELECT year
+       FROM holiday_sync_failures
+       WHERE year = ? AND retry_after > datetime('now')
+       LIMIT 1`,
+    )
+      .bind(currentYear)
+      .first<{ year: number }>(),
+    env.DB.prepare(
+      `SELECT source, synced_at
+       FROM holiday_sync_state
+       WHERE year = ?
+       LIMIT 1`,
+    )
+      .bind(currentYear)
+      .first<{ source: string; synced_at: string | null }>(),
+  ]);
+
+  if (recentFailure) return false;
+  if (!state || state.source !== OFFICIAL_SOURCE) return true;
+  const syncedTimestamp = parseDatabaseTimestamp(state.synced_at);
+  return (
+    syncedTimestamp === null
+    || now.getTime() - syncedTimestamp >= LAZY_REFRESH_INTERVAL_MS
+    || now.getTime() < syncedTimestamp
+  );
+}
+
+async function runLazyMaintenance(
+  env: CloudflareBindings,
+  now: Date,
+  forceSessionPurge: boolean,
+): Promise<void> {
+  const [currentYear] = currentAndNextJstYears(now);
+  let holidaySyncDue = false;
+  try {
+    holidaySyncDue = await shouldSyncCurrentHolidaysFromDb(env, currentYear, now);
+  } catch (error) {
+    console.error(JSON.stringify({
+      level: 'error',
+      event: 'lazy_maintenance_check_failed',
+      error: error instanceof Error ? error.name : 'UnknownError',
+    }));
+  }
+
+  if (!holidaySyncDue && !forceSessionPurge) return;
+
+  const tasks: Promise<unknown>[] = [purgeExpiredSessions(env)];
+  if (holidaySyncDue) {
+    tasks.push(
+      syncCurrentAndNextOfficialHolidays(env, now, { throwOnFailure: true }).catch(async (error) => {
+        try {
+          await env.DB.prepare(
+            `INSERT INTO holiday_sync_failures (year, retry_after, created_at)
+             VALUES (?, datetime('now', ?), datetime('now'))
+             ON CONFLICT(year) DO UPDATE SET
+               retry_after = excluded.retry_after,
+               created_at = excluded.created_at`,
+          )
+            .bind(currentYear, `+${FAILED_SYNC_RETRY_MINUTES} minutes`)
+            .run();
+        } catch {
+          // Best-effort backoff write; syncOfficialHolidays already logged the root failure.
+        }
+        throw error;
+      }),
+    );
+  }
+
+  const results = await Promise.allSettled(tasks);
+  for (const result of results) {
+    if (result.status === 'rejected') {
+      console.error(JSON.stringify({
+        level: 'error',
+        event: 'lazy_maintenance_failed',
+        error: result.reason instanceof Error ? result.reason.name : 'UnknownError',
+      }));
+    }
+  }
+}
+
+export type WaitUntilContext = {
+  waitUntil(promise: Promise<unknown>): void;
+};
+
+export function tryGetExecutionContext(context: {
+  readonly executionCtx: WaitUntilContext;
+}): WaitUntilContext | undefined {
+  try {
+    return context.executionCtx;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Trigger non-blocking session cleanup and weekly official holiday refresh via
+ * `waitUntil` so Workers Free deployments do not need a dedicated cron slot.
+ */
+export function scheduleBackgroundMaintenance(
+  env: CloudflareBindings,
+  executionCtx: WaitUntilContext | undefined,
+  options: BackgroundMaintenanceOptions = {},
+): void {
+  if (!executionCtx || !isLazyMaintenanceEnabled(env)) return;
+
+  const now = options.now ?? new Date();
+  const [currentYear] = currentAndNextJstYears(now);
+  const observed = options.observedHolidayData;
+
+  if (
+    !options.forceSessionPurge
+    && observed
+    && observed.year === currentYear
+    && !isCurrentYearHolidayRefreshDue(observed, now)
+  ) {
+    return;
+  }
+
+  if (inFlightMaintenance) {
+    executionCtx.waitUntil(inFlightMaintenance);
+    return;
+  }
+
+  const job = runLazyMaintenance(env, now, Boolean(options.forceSessionPurge)).finally(() => {
+    if (inFlightMaintenance === job) {
+      inFlightMaintenance = null;
+    }
+  });
+  inFlightMaintenance = job;
+  executionCtx.waitUntil(job);
 }

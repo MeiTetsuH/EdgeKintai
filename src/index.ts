@@ -7,6 +7,7 @@ import { authMiddleware, type AuthEnv } from './middleware/auth';
 import { getPublicConfig } from './utils/config';
 import {
   HolidayDataUnavailableError,
+  purgeExpiredSessions,
   syncCurrentAndNextOfficialHolidays,
 } from './utils/holidays';
 import { RequestValidationError } from './utils/validation';
@@ -108,7 +109,7 @@ export default {
   scheduled(_controller, env, ctx) {
     ctx.waitUntil((async () => {
       const results = await Promise.allSettled([
-        env.DB.prepare("DELETE FROM sessions WHERE expires_at <= datetime('now')").run(),
+        purgeExpiredSessions(env),
         syncCurrentAndNextOfficialHolidays(env, new Date(), { throwOnFailure: true }),
       ]);
       const failures = results.filter((result) => result.status === 'rejected');

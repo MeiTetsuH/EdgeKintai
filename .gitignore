@@ -8,3 +8,5 @@ dist/
 .wrangler/
 .DS_Store
 coverage/
+backups/
+*.backup.sql

@@ -116,6 +116,7 @@ function readConfiguration() {
   const databaseNames = [...source.matchAll(/"database_name"\s*:\s*"([^"]+)"/g)];
   const databaseIds = [...source.matchAll(/"database_id"\s*:\s*"([^"]+)"/g)];
   const dbBindings = [...source.matchAll(/"binding"\s*:\s*"DB"/g)];
+  const emptyCronSchedules = [...source.matchAll(/"crons"\s*:\s*\[\s*\]/g)];
   const cronSchedules = [...source.matchAll(
     /"crons"\s*:\s*\[\s*"([^"]+)"\s*\]/g,
   )];
@@ -133,9 +134,13 @@ function readConfiguration() {
       `wrangler.jsonc 必须仅包含一个 DB 绑定，且 database_name 必须是 ${databaseName}`,
     );
   }
-  if (cronSchedules.length !== 1 || cronSchedules[0][1] !== weeklyHolidayCron) {
+  const validEmptyCron = emptyCronSchedules.length === 1 && cronSchedules.length === 0;
+  const validWeeklyCron = emptyCronSchedules.length === 0
+    && cronSchedules.length === 1
+    && cronSchedules[0][1] === weeklyHolidayCron;
+  if (!validEmptyCron && !validWeeklyCron) {
     throw new Error(
-      `wrangler.jsonc 必须包含唯一的每周节假日刷新计划 ${weeklyHolidayCron}`,
+      `wrangler.jsonc 的 triggers.crons 必须是 []（后台懒刷新）或 ["${weeklyHolidayCron}"]`,
     );
   }
 

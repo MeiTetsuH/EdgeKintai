@@ -49,9 +49,11 @@
     }
   ],
 
-  // Cloudflare uses 1=Sunday (not Monday). Sunday 18:00 UTC is Monday 03:00 JST.
+  // Official holidays and expired sessions refresh lazily in the background,
+  // sparing one of the five Workers Free cron triggers. An empty array also
+  // clears any previously deployed schedule on upgrade.
   "triggers": {
-    "crons": ["0 18 * * 1"]
+    "crons": []
   },
 
   "observability": {

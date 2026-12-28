@@ -4,7 +4,12 @@ import { authMiddleware, type AuthEnv } from '../middleware/auth';
 import type { Attendance, User } from '../types';
 import { stringifyAuditJson, userAuditStatement } from '../utils/audit';
 import { getPublicConfig } from '../utils/config';
-import { buildHolidayMap, getRequiredHolidayData } from '../utils/holidays';
+import {
+  buildHolidayMap,
+  getRequiredHolidayData,
+  scheduleBackgroundMaintenance,
+  tryGetExecutionContext,
+} from '../utils/holidays';
 import { hashPassword } from '../utils/password';
 import { buildMonthlySummaryFromRecords } from '../utils/summary';
 import { monthStart, nextMonthStart, todayJST } from '../utils/time';
@@ -334,6 +339,9 @@ admin.get('/overview/:year/:month', async (c) => {
   ]);
 
   const recordsByUser = Map.groupBy(recordsResult.results, (record) => record.user_id);
+  scheduleBackgroundMaintenance(c.env, tryGetExecutionContext(c), {
+    observedHolidayData: holidayData,
+  });
 
   const config = getPublicConfig(c.env);
   const holidayMap = buildHolidayMap(holidayData.holidays);
