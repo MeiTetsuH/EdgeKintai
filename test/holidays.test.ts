@@ -1,6 +1,31 @@
 import { env } from 'cloudflare:test';
-import { describe, expect, it } from 'vitest';
-import { buildHolidayMap, getHolidayData } from '../src/utils/holidays';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  buildHolidayMap,
+  getHolidayData,
+  scheduleBackgroundMaintenance,
+} from '../src/utils/holidays';
+import { toSqliteDateTime } from '../src/utils/time';
+
+const CP932_OFFICIAL_HEADER = new Uint8Array([
+  141, 145, 150, 175, 130, 204, 143, 106, 147, 250, 129, 69, 139, 120, 147, 250,
+  140, 142, 147, 250, 44, 141, 145, 150, 175, 130, 204, 143, 106, 147, 250, 129,
+  69, 139, 120, 147, 250, 150, 188, 143, 204, 13, 10,
+]);
+
+function buildOfficialCp932Csv(years: readonly number[]): Uint8Array {
+  const rows: string[] = [];
+  for (const year of years) {
+    for (let day = 1; day <= 16; day += 1) {
+      rows.push(`${year}/1/${day},Holiday-${year}-${day}\r\n`);
+    }
+  }
+  const body = new TextEncoder().encode(rows.join(''));
+  const combined = new Uint8Array(CP932_OFFICIAL_HEADER.length + body.length);
+  combined.set(CP932_OFFICIAL_HEADER, 0);
+  combined.set(body, CP932_OFFICIAL_HEADER.length);
+  return combined;
+}
 
 async function seedOfficialCache(year: number, syncedAt: string): Promise<void> {
   const holidays = Array.from({ length: 16 }, (_, index) => ({
@@ -104,5 +129,96 @@ describe('official Japanese holiday fallback', () => {
     expect(map.get('2022-08-11')).toBe('山の日');
     expect(map.get('2022-10-10')).toBe('スポーツの日'); // 2nd Monday
     expect(map.get('2022-02-23')).toBe('天皇誕生日');
+  });
+
+  it('lazily refreshes stale holiday caches, purges expired sessions, and backs off on failure', async () => {
+    const lazyEnv = {
+      ...env,
+      LAZY_MAINTENANCE_ENABLED: 'true',
+    } as CloudflareBindings;
+    const now = new Date();
+    const threeDaysAgo = toSqliteDateTime(new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000));
+    const eightDaysAgo = toSqliteDateTime(new Date(now.getTime() - 8 * 24 * 60 * 60 * 1000));
+    const currentJstYear = new Date(now.getTime() + 9 * 60 * 60 * 1000).getUTCFullYear();
+    const nextJstYear = currentJstYear + 1;
+
+    await env.DB.prepare(
+      `INSERT INTO users (username, password_hash, display_name, is_admin)
+       VALUES ('admin', 'pbkdf2$1$aa$bb', 'Admin', 1)`,
+    ).run();
+    await env.DB.batch([
+      env.DB.prepare(
+        `INSERT INTO sessions (token_id, user_id, expires_at, auth_version)
+         VALUES ('expired-token', 1, '2020-01-01 00:00:00', 1)`,
+      ),
+      env.DB.prepare(
+        `INSERT INTO sessions (token_id, user_id, expires_at, auth_version)
+         VALUES ('active-token', 1, '2099-01-01 00:00:00', 1)`,
+      ),
+    ]);
+
+    // Fresh cache (< 7 days): skips background work with zero outbound fetch.
+    await seedOfficialCache(currentJstYear, threeDaysAgo);
+    const freshObserved = await getHolidayData(env, currentJstYear, now);
+    const pending: Promise<unknown>[] = [];
+    const ctx = {
+      waitUntil(promise: Promise<unknown>) {
+        pending.push(promise);
+      },
+    };
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => (
+      new Response(buildOfficialCp932Csv([currentJstYear, nextJstYear]), { status: 200 })
+    ));
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    try {
+      scheduleBackgroundMaintenance(lazyEnv, ctx, {
+        observedHolidayData: freshObserved,
+        now,
+      });
+      expect(pending).toHaveLength(0);
+      expect(fetchSpy).not.toHaveBeenCalled();
+
+      // Stale cache (>= 7 days): coalesces concurrent triggers into one refresh + session purge.
+      await seedOfficialCache(currentJstYear, eightDaysAgo);
+      const staleObserved = await getHolidayData(env, currentJstYear, now);
+      scheduleBackgroundMaintenance(lazyEnv, ctx, {
+        observedHolidayData: staleObserved,
+        now,
+      });
+      scheduleBackgroundMaintenance(lazyEnv, ctx, {
+        observedHolidayData: staleObserved,
+        now,
+      });
+      expect(pending).toHaveLength(2);
+      await Promise.all(pending);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+      const remainingSessions = await env.DB.prepare(
+        'SELECT token_id FROM sessions ORDER BY token_id',
+      ).all<{ token_id: string }>();
+      expect(remainingSessions.results.map((row) => row.token_id)).toEqual(['active-token']);
+      expect(await getHolidayData(env, nextJstYear, new Date())).toMatchObject({
+        source: 'cache',
+        complete: true,
+      });
+
+      // Failure backoff: records a 15-minute cooldown in holiday_sync_failures.
+      pending.length = 0;
+      await env.DB.prepare('DELETE FROM holiday_sync_state WHERE year = ?').bind(currentJstYear).run();
+      fetchSpy.mockResolvedValue(new Response('upstream error', { status: 503 }));
+
+      scheduleBackgroundMaintenance(lazyEnv, ctx, { now: new Date() });
+      await Promise.all(pending);
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+
+      pending.length = 0;
+      scheduleBackgroundMaintenance(lazyEnv, ctx, { now: new Date() });
+      await Promise.all(pending);
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+    } finally {
+      fetchSpy.mockRestore();
+      consoleSpy.mockRestore();
+    }
   });
 });

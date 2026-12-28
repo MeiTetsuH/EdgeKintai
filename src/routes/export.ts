@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { authMiddleware, type AuthEnv } from '../middleware/auth';
+import { scheduleBackgroundMaintenance, tryGetExecutionContext } from '../utils/holidays';
 import { buildMonthlySummary } from '../utils/summary';
 import { yearMonthValues } from '../utils/validation';
 
@@ -13,6 +14,9 @@ exportRoute.use('*', authMiddleware);
 exportRoute.get('/:year/:month', async (c) => {
   const { year, month } = yearMonthValues(c.req.param('year'), c.req.param('month'));
   const summary = await buildMonthlySummary(c.env, c.get('user'), year, month);
+  scheduleBackgroundMaintenance(c.env, tryGetExecutionContext(c), {
+    observedHolidayData: summary.holiday_data,
+  });
   return c.json(summary, 200, {
     'Cache-Control': 'private, no-store',
   });

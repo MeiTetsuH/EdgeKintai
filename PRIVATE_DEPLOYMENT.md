@@ -1,15 +1,29 @@
 # Personal production deployment
 
-This fork deploys EdgeKintai at `https://attendance.mingzhe.uk` and merges verified releases from `workHMZ/EdgeKintai`. The GitHub repository itself is public; do not commit secrets or local credentials.
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/MeiTetsuH/EdgeKintai)
+
+This fork preserves the customized personal EdgeKintai deployment (`worktime` / `https://attendance.mingzhe.uk`) and merges verified releases from `workHMZ/EdgeKintai`. The GitHub repository itself is public; do not commit secrets, database dumps, or local credentials.
 
 ## Overrides to retain during synchronization
 
-- `wrangler.jsonc`: Worker/account identity (`worktime`), D1 binding, disabled `workers.dev`/preview URLs and `HEALTH_PROBE_ALLOWED_ORIGINS`.
+- `wrangler.jsonc`: Worker/account identity (`worktime`), disabled `workers.dev`/preview URLs, `HEALTH_PROBE_ALLOWED_ORIGINS`, and the `00000000-0000-0000-0000-000000000000` D1 placeholder while the live Cloudflare instance is retired so one-click redeployment (`Deploy to Cloudflare` or `npm run deploy:cf`) can provision a fresh `edge-kintai-db-v2` automatically.
+- `README.md`: the top `Deploy to Cloudflare` button points to `https://github.com/MeiTetsuH/EdgeKintai` so one-click deployment installs this customized fork rather than the upstream template.
 - `vitest.config.mts`: the marked deployment-only block reads the actual probe allowlist from `wrangler.jsonc` and appends it to the isolated test bindings without loading `.dev.vars`.
 - `test/private-health-cors.test.ts`: verifies the real deployment origins independently of upstream health tests.
 - This document.
 
-The production domain is managed in Cloudflare. Preserve existing secrets and domain settings when deploying; do not replace this configuration with the public template.
+## One-click redeployment and D1 backup restore
+
+The live Cloudflare Worker and D1 instance were retired on 2026-12-28 after exporting a full SQL snapshot to gitignored local `backups/` (and the personal archive). Because official holidays and expired sessions now refresh lazily in the background (`"triggers": { "crons": [] }`), redeploying this fork does not consume any of the five Workers Free cron triggers.
+
+To redeploy later with all personal customizations intact:
+
+1. Click the **Deploy to Cloudflare** button above (or run `npm run deploy:cf` locally) to provision a new `edge-kintai-db-v2` D1 database, configure `SETUP_TOKEN`, and deploy `worktime`.
+2. Reattach `attendance.mingzhe.uk` (or temporarily set `"workers_dev": true` if deploying without the custom domain).
+3. Optional — restore historical data from the gitignored local SQL dump:
+   ```sh
+   npx wrangler d1 execute edge-kintai-db-v2 --remote --file=backups/edge-kintai-db-v2_2026-12-28.sql
+   ```
 
 ## Browser health probe
 

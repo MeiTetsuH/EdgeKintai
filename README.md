@@ -2,7 +2,7 @@
 
 Cloudflare Workers + D1 で動作する、多ユーザー対応の勤怠管理システム。Workers Free プランで利用でき、R2 や外部データベースは不要です。
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/workHMZ/EdgeKintai)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/MeiTetsuH/EdgeKintai)
 
 https://github.com/user-attachments/assets/af0d1d6d-78d4-4a1a-95e8-377fddb4f769
 
