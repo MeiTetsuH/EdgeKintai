@@ -1,0 +1,737 @@
+<!doctype html>
+<html lang="ja" data-theme="dark"><head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="color-scheme" content="light dark">
+    <meta name="theme-color" content="#13191f" media="(prefers-color-scheme: dark)">
+    <meta name="theme-color" content="#13191f" media="(prefers-color-scheme: light)">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="勤怠表">
+    <title>勤怠表</title>
+    
+    
+    
+    <link rel="stylesheet" href="/styles.css">
+    
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">本文へ移動</a>
+
+    <div id="loading-view" class="centered-view" hidden="">
+      <div class="loading-card" role="status" aria-live="polite">
+        <span class="spinner" aria-hidden="true"></span>
+        <span>勤怠データを読み込んでいます</span>
+      </div>
+    </div>
+
+    <main id="auth-view" class="auth-shell" hidden="">
+      <section class="auth-card" aria-labelledby="auth-title">
+        <div class="brand-mark" aria-hidden="true">勤</div>
+        <p class="eyebrow">Cloudflare Workers</p>
+        <h1 id="auth-title">勤怠表</h1>
+        <p id="auth-description" class="muted">ログインして勤務時間を記録します。</p>
+
+        <form id="login-form" class="stack" novalidate="">
+          <div class="field">
+            <label for="login-username">ログイン名</label>
+            <input id="login-username" name="username" type="text" autocomplete="username" maxlength="64" autocapitalize="none" autocorrect="off" spellcheck="false" required="" style="" value="sato">
+          </div>
+          <div class="field">
+            <label for="login-password">パスワード</label>
+            <input id="login-password" name="password" type="password" autocomplete="current-password" maxlength="128" required="" style="">
+          </div>
+          <button class="button button-primary button-wide" type="submit">ログイン</button>
+        </form>
+
+        <form id="setup-form" class="stack" hidden="" novalidate="">
+          <div class="notice notice-warning">
+            初回セットアップです。デプロイ時に設定したセットアップトークンを入力してください。
+          </div>
+          <div class="field">
+            <label for="setup-token">セットアップトークン</label>
+            <input id="setup-token" name="setup_token" type="password" autocomplete="off" maxlength="4096" required="" style="">
+          </div>
+          <div class="field-grid">
+            <div class="field">
+              <label for="setup-username">ログイン名</label>
+              <input id="setup-username" name="username" type="text" autocomplete="username" minlength="3" maxlength="64" pattern="[A-Za-z0-9._-]+" autocapitalize="none" autocorrect="off" spellcheck="false" required="" style="" value="">
+            </div>
+            <div class="field">
+              <label for="setup-display-name">氏名</label>
+              <input id="setup-display-name" name="display_name" type="text" autocomplete="name" maxlength="80" required="" style="" value="">
+            </div>
+          </div>
+          <div class="field-grid">
+            <div class="field">
+              <label for="setup-password">パスワード</label>
+              <input id="setup-password" name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required="" style="">
+            </div>
+            <div class="field">
+              <label for="setup-password-confirm">パスワード（確認）</label>
+              <input id="setup-password-confirm" name="password_confirm" type="password" autocomplete="new-password" minlength="12" maxlength="128" required="" style="">
+            </div>
+          </div>
+          <button class="button button-primary button-wide" type="submit">管理者を作成して開始</button>
+        </form>
+      </section>
+    </main>
+
+    <div id="app-view" class="app-shell">
+      <header class="app-header">
+        <div class="header-brand">
+          <span class="brand-mark brand-mark-small" aria-hidden="true">勤</span>
+          <div>
+            <p class="eyebrow">Attendance</p>
+            <strong>勤怠表</strong>
+          </div>
+        </div>
+        <div class="header-actions">
+          <div class="user-chip">
+            <span id="header-user-name">佐藤 美咲</span>
+            <span id="header-user-role" class="role-badge">管理者</span>
+          </div>
+          <button id="theme-button" class="icon-button" type="button" aria-label="表示テーマを切り替える">☀</button>
+          <button id="logout-button" class="button button-quiet" type="button">ログアウト</button>
+        </div>
+      </header>
+
+      <nav class="primary-nav" aria-label="メインメニュー">
+        <button class="nav-button" type="button" data-page="today">今日</button>
+        <button class="nav-button" type="button" data-page="calendar">カレンダー</button>
+        <button class="nav-button is-active" type="button" data-page="summary" aria-current="page">月次集計</button>
+        <button class="nav-button" type="button" data-page="settings">個人設定</button>
+        <button id="admin-nav-button" class="nav-button" type="button" data-page="admin">管理</button>
+      </nav>
+
+      <main id="main-content" class="main-content" tabindex="-1">
+        <section id="page-today" class="page" data-page-panel="today" aria-labelledby="today-title" hidden="">
+          <div class="today-hero-header">
+            <div class="today-hero-main">
+              <div class="today-hero-top-row">
+                <div class="today-hero-title-area">
+                  <p class="eyebrow">Today</p>
+                  <h1 id="today-title">今日の勤務</h1>
+                </div>
+                <div class="today-hero-clock-box" aria-label="現在の日本時間">
+                  <span class="live-clock-label">JST</span>
+                  <div class="live-clock">
+                    <time id="current-time">19:00:05</time>
+                  </div>
+                </div>
+              </div>
+              <div class="today-hero-date-group">
+                <span id="today-date" class="today-hero-date">2026年11月16日</span>
+                <span id="today-weekday" class="today-hero-weekday" data-type="workday">月曜日</span>
+                <span id="today-holiday" class="holiday-label" hidden="" data-type=""></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="dashboard-grid">
+            <article class="panel">
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">Clock in / out</p>
+                  <h2>打刻</h2>
+                </div>
+              </div>
+              <div id="today-active-shift-notice" class="notice" hidden="">
+                <p id="today-active-shift-message"></p>
+                <button id="fix-stale-record-button" type="button" class="text-button-link" hidden="" data-date="">記録を修正する</button>
+              </div>
+              <form id="clock-in-form" class="stack compact" novalidate="">
+                <div class="button-row clock-action-row">
+                  <button id="clock-in-button" class="button button-primary button-action" type="submit" disabled="">出勤</button>
+                  <button id="clock-out-button" class="button button-danger button-action" type="button" disabled="">退勤</button>
+                </div>
+                <div class="field-grid">
+                  <div class="field">
+                    <label for="clock-work-type">勤務区分</label>
+                    <select id="clock-work-type" name="work_type">
+                      <option value="office" selected="">出社</option>
+                      <option value="remote">在宅</option>
+                      <option value="paid_leave">有給</option>
+                      <option value="holiday">休日</option>
+                      <option value="absent">欠勤</option>
+                    </select>
+                  </div>
+                  <div class="field" data-working-field="">
+                    <div class="field-label-row">
+                      <label for="clock-in-time">打刻時刻</label>
+                      <button id="clock-time-now-btn" type="button" class="text-button-link">現在時刻</button>
+                    </div>
+                    <div class="time-stepper-wrapper">
+                      <input id="clock-in-time" name="clock_in" type="time" step="60" class="time-input" style="" value="19:00">
+                      <div class="time-stepper-btns">
+                        <button type="button" class="stepper-btn stepper-up" aria-label="15分進める" data-time-target="clock-in-time" data-step="15">▲</button>
+                        <button type="button" class="stepper-btn stepper-down" aria-label="15分戻す" data-time-target="clock-in-time" data-step="-15">▼</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="field" data-working-field="">
+                  <div class="field-label-row">
+                    <label for="clock-break">休憩（分）</label>
+                    <div class="preset-chips" data-preset-target="clock-break">
+                      <button type="button" class="chip-btn" data-value="0">0分</button>
+                      <button type="button" class="chip-btn" data-value="45">45分</button>
+                      <button type="button" class="chip-btn" data-value="60">60分</button>
+                    </div>
+                  </div>
+                  <input id="clock-break" name="break_minutes" type="number" inputmode="numeric" min="0" max="480" step="1" style="" value="60">
+                </div>
+              </form>
+            </article>
+
+            <article class="panel">
+              <div class="panel-heading">
+                <div>
+                  <p class="eyebrow">Current record</p>
+                  <h2>本日の記録</h2>
+                </div>
+                <span id="today-record-badge" class="status-badge" data-status="done">記録済み</span>
+              </div>
+              <dl class="record-facts">
+                <div><dt>勤務区分</dt><dd id="today-record-type">出社</dd></div>
+                <div><dt>出勤</dt><dd id="today-record-in">10:00</dd></div>
+                <div><dt>退勤</dt><dd id="today-record-out">19:00</dd></div>
+                <div><dt>休憩</dt><dd id="today-record-break">60分</dd></div>
+                <div><dt>交通費</dt><dd id="today-record-fare">￥460</dd></div>
+                <div><dt>実働</dt><dd id="today-record-work">8:00</dd></div>
+                <div><dt>交通手段</dt><dd id="today-record-transport-mode">鉄道</dd></div>
+                <div><dt>経路</dt><dd id="today-record-route" class="record-route-value">三鷹 → 新宿</dd></div>
+              </dl>
+              <div class="button-row">
+                <button id="edit-today-button" class="button button-wide" type="button">記録を修正</button>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section id="page-calendar" class="page" data-page-panel="calendar" aria-labelledby="calendar-title" hidden="">
+          <div class="page-heading">
+            <div>
+              <p class="eyebrow">Calendar</p>
+              <h1 id="calendar-title">勤務カレンダー</h1>
+            </div>
+            <div class="month-control">
+              <button class="icon-button" type="button" data-month-target="calendar" data-month-delta="-1" aria-label="前月">‹</button>
+              <div class="month-select" role="group" aria-label="表示月">
+                <select id="calendar-year-select" data-month-select="calendar" aria-label="年"><option value="2016">2016年</option><option value="2017">2017年</option><option value="2018">2018年</option><option value="2019">2019年</option><option value="2020">2020年</option><option value="2021">2021年</option><option value="2022">2022年</option><option value="2023">2023年</option><option value="2024">2024年</option><option value="2025">2025年</option><option value="2026" selected="">2026年</option><option value="2027">2027年</option></select>
+                <select id="calendar-month-select" data-month-select="calendar" aria-label="月"><option value="01">1月</option><option value="02">2月</option><option value="03">3月</option><option value="04">4月</option><option value="05">5月</option><option value="06">6月</option><option value="07">7月</option><option value="08">8月</option><option value="09">9月</option><option value="10" selected="">10月</option><option value="11">11月</option><option value="12">12月</option></select>
+              </div>
+              <button class="icon-button" type="button" data-month-target="calendar" data-month-delta="1" aria-label="翌月">›</button>
+              <button id="calendar-month-current-btn" class="month-current-btn" type="button" data-month-current="calendar">今月</button>
+            </div>
+          </div>
+          <div class="panel calendar-panel">
+            <div class="data-status"><span id="calendar-load-status" role="status" aria-live="polite">最新の記録を表示しています。</span><button id="calendar-retry-button" type="button" class="button button-sm" hidden="">再試行</button></div>
+            <div id="calendar-grid" class="calendar-grid" aria-label="月間勤務カレンダー"><div class="calendar-header">日</div><div class="calendar-header">月</div><div class="calendar-header">火</div><div class="calendar-header">水</div><div class="calendar-header">木</div><div class="calendar-header">金</div><div class="calendar-header">土</div><div class="calendar-empty" aria-hidden="true"></div><div class="calendar-empty" aria-hidden="true"></div><div class="calendar-empty" aria-hidden="true"></div><div class="calendar-empty" aria-hidden="true"></div><button class="calendar-day" type="button" aria-label="2026年10月1日の勤務を編集"><span class="calendar-date">1</span><span class="type-badge" data-type="office">出社</span><span class="calendar-note">09:58–18:58</span></button><button class="calendar-day" type="button" aria-label="2026年10月2日の勤務を編集"><span class="calendar-date">2</span><span class="type-badge" data-type="remote">在宅</span><span class="calendar-note">09:55–19:10</span></button><button class="calendar-day is-saturday" type="button" aria-label="2026年10月3日の勤務を編集"><span class="calendar-date">3</span><span class="type-badge" data-type="saturday">休日</span></button><button class="calendar-day is-sunday" type="button" aria-label="2026年10月4日の勤務を編集"><span class="calendar-date">4</span><span class="type-badge" data-type="sunday">休日</span></button><button class="calendar-day" type="button" aria-label="2026年10月5日の勤務を編集"><span class="calendar-date">5</span><span class="type-badge" data-type="remote">在宅</span><span class="calendar-note">09:50–18:50</span></button><button class="calendar-day" type="button" aria-label="2026年10月6日の勤務を編集"><span class="calendar-date">6</span><span class="type-badge" data-type="office">出社</span><span class="calendar-note">09:58–18:58</span></button><button class="calendar-day" type="button" aria-label="2026年10月7日の勤務を編集"><span class="calendar-date">7</span><span class="type-badge" data-type="office">出社</span><span class="calendar-note">09:58–19:13</span></button><button class="calendar-day" type="button" aria-label="2026年10月8日の勤務を編集"><span class="calendar-date">8</span><span class="type-badge" data-type="office">出社</span><span class="calendar-note">09:45–20:00</span></button><button class="calendar-day" type="button" aria-label="2026年10月9日の勤務を編集"><span class="calendar-date">9</span><span class="type-badge" data-type="remote">在宅</span><span class="calendar-note">09:50–19:05</span></button><button class="calendar-day is-saturday" type="button" aria-label="2026年10月10日の勤務を編集"><span class="calendar-date">10</span><span class="type-badge" data-type="saturday">休日</span></button><button class="calendar-day is-sunday" type="button" aria-label="2026年10月11日の勤務を編集"><span class="calendar-date">11</span><span class="type-badge" data-type="sunday">休日</span></button><button class="calendar-day is-holiday" type="button" aria-label="2026年10月12日の勤務を編集"><span class="calendar-date">12</span><span class="type-badge holiday-badge" data-type="holiday"><svg class="today-day-icon" viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line><circle cx="12" cy="16" r="2.2" fill="currentColor"></circle></svg><span>スポーツの日</span></span><span class="calendar-note">スポーツの日</span></button><button class="calendar-day" type="button" aria-label="2026年10月13日の勤務を編集"><span class="calendar-date">13</span><span class="type-badge" data-type="office">出社</span><span class="calendar-note">09:55–19:10</span></button><button class="calendar-day" type="button" aria-label="2026年10月14日の勤務を編集"><span class="calendar-date">14</span><span class="type-badge" data-type="office">出社</span><span class="calendar-note">09:55–19:35</span></button><button class="calendar-day" type="button" aria-label="2026年10月15日の勤務を編集"><span class="calendar-date">15</span><span class="type-badge" data-type="office">出社</span><span class="calendar-note">09:50–19:05</span></button><button class="calendar-day" type="button" aria-label="2026年10月16日の勤務を編集"><span class="calendar-date">16</span><span class="type-badge" data-type="remote">在宅</span><span class="calendar-note">09:50–19:00</span></button><button class="calendar-day is-saturday" type="button" aria-label="2026年10月17日の勤務を編集"><span class="calendar-date">17</span><span class="type-badge" data-type="saturday">休日</span></button><button class="calendar-day is-sunday" type="button" aria-label="2026年10月18日の勤務を編集"><span class="calendar-date">18</span><span class="type-badge" data-type="sunday">休日</span></button><button class="calendar-day" type="button" aria-label="2026年10月19日の勤務を編集"><span class="calendar-date">19</span><span class="type-badge" data-type="remote">在宅</span><span class="calendar-note">09:58–18:58</span></button><button class="calendar-day" type="button" aria-label="2026年10月20日の勤務を編集"><span class="calendar-date">20</span><span class="type-badge" data-type="office">出社</span><span class="calendar-note">09:50–21:20</span></button><button class="calendar-day" type="button" aria-label="2026年10月21日の勤務を編集"><span class="calendar-date">21</span><span class="type-badge" data-type="office">出社</span><span class="calendar-note">09:55–19:10</span></button><button class="calendar-day" type="button" aria-label="2026年10月22日の勤務を編集"><span class="calendar-date">22</span><span class="type-badge" data-type="office">出社</span><span class="calendar-note">10:00–19:10</span></button><button class="calendar-day" type="button" aria-label="2026年10月23日の勤務を編集"><span class="calendar-date">23</span><span class="type-badge" data-type="paid_leave">有給</span></button><button class="calendar-day is-saturday" type="button" aria-label="2026年10月24日の勤務を編集"><span class="calendar-date">24</span><span class="type-badge" data-type="saturday">休日</span></button><button class="calendar-day is-sunday" type="button" aria-label="2026年10月25日の勤務を編集"><span class="calendar-date">25</span><span class="type-badge" data-type="sunday">休日</span></button><button class="calendar-day" type="button" aria-label="2026年10月26日の勤務を編集"><span class="calendar-date">26</span><span class="type-badge" data-type="remote">在宅</span><span class="calendar-note">09:45–18:45</span></button><button class="calendar-day" type="button" aria-label="2026年10月27日の勤務を編集"><span class="calendar-date">27</span><span class="type-badge" data-type="office">出社</span><span class="calendar-note">09:45–18:50</span></button><button class="calendar-day" type="button" aria-label="2026年10月28日の勤務を編集"><span class="calendar-date">28</span><span class="type-badge" data-type="office">出社</span><span class="calendar-note">09:45–19:45</span></button><button class="calendar-day" type="button" aria-label="2026年10月29日の勤務を編集"><span class="calendar-date">29</span><span class="type-badge" data-type="office">出社</span><span class="calendar-note">09:58–19:08</span></button><button class="calendar-day" type="button" aria-label="2026年10月30日の勤務を編集"><span class="calendar-date">30</span><span class="type-badge" data-type="remote">在宅</span><span class="calendar-note">10:00–19:05</span></button><button class="calendar-day is-saturday" type="button" aria-label="2026年10月31日の勤務を編集"><span class="calendar-date">31</span><span class="type-badge" data-type="saturday">休日</span></button></div>
+          </div>
+          <p class="hint">日付を選ぶと、その日の勤務を補録・修正できます。</p>
+          <p id="calendar-holiday-source-note" class="hint" data-incomplete="true">祝日情報：通用ルールによる推算（特例の祝日移動等は反映されません）</p>
+        </section>
+
+        <section id="page-summary" class="page is-active" data-page-panel="summary" aria-labelledby="summary-title">
+          <div class="print-report-header">
+            <h1 class="print-report-title">勤怠実績表</h1>
+            <div class="print-report-meta">
+              <span id="summary-print-month">対象月: 2026年10月</span>
+              <span id="summary-print-user">氏名: 佐藤 美咲</span>
+              <span id="summary-print-generated">出力日時: 2026/11/16 19:00</span>
+            </div>
+          </div>
+
+          <div class="page-heading">
+            <div>
+              <p class="eyebrow">Monthly report</p>
+              <h1 id="summary-title">月次集計</h1>
+            </div>
+            <div class="month-control">
+              <button class="icon-button" type="button" data-month-target="summary" data-month-delta="-1" aria-label="前月">‹</button>
+              <div class="month-select" role="group" aria-label="集計月">
+                <select id="summary-year-select" data-month-select="summary" aria-label="年"><option value="2016">2016年</option><option value="2017">2017年</option><option value="2018">2018年</option><option value="2019">2019年</option><option value="2020">2020年</option><option value="2021">2021年</option><option value="2022">2022年</option><option value="2023">2023年</option><option value="2024">2024年</option><option value="2025">2025年</option><option value="2026" selected="">2026年</option><option value="2027">2027年</option></select>
+                <select id="summary-month-select" data-month-select="summary" aria-label="月"><option value="01">1月</option><option value="02">2月</option><option value="03">3月</option><option value="04">4月</option><option value="05">5月</option><option value="06">6月</option><option value="07">7月</option><option value="08">8月</option><option value="09">9月</option><option value="10" selected="">10月</option><option value="11">11月</option><option value="12">12月</option></select>
+              </div>
+              <button class="icon-button" type="button" data-month-target="summary" data-month-delta="1" aria-label="翌月">›</button>
+              <button id="summary-month-current-btn" class="month-current-btn" type="button" data-month-current="summary">今月</button>
+            </div>
+          </div>
+
+          <div class="data-status"><span id="summary-load-status" role="status" aria-live="polite">最新の記録を表示しています。</span><button id="summary-retry-button" type="button" class="button button-sm" hidden="">再試行</button></div>
+          <div id="summary-metrics" class="metric-grid summary-primary-metrics"><div class="metric-card"><span>総実働</span><strong>167:35</strong></div><div class="metric-card"><span>勤務日数</span><strong>20日</strong></div><div class="metric-card"><span>要確認</span><strong>0件</strong></div></div>
+          <details id="summary-extra" class="summary-extra" open=""><summary>勤務区分・交通費の内訳</summary><div id="summary-extra-metrics" class="metric-grid"><div class="metric-card"><span>出社</span><strong>13日</strong></div><div class="metric-card"><span>在宅</span><strong>7日</strong></div><div class="metric-card"><span>有給</span><strong>1日</strong></div><div class="metric-card"><span>欠勤</span><strong>0日</strong></div><div class="metric-card"><span>所定勤務日数</span><strong>21日</strong></div><div class="metric-card"><span>会社基準超過</span><strong>0:00</strong></div><div class="metric-card"><span>交通費</span><strong>￥5,980</strong></div></div></details>
+
+          <section class="panel">
+            <div class="panel-heading summary-details-heading">
+              <div>
+                <p class="eyebrow">Details</p>
+                <h2>日別明細</h2>
+              </div>
+              <div class="button-row summary-actions">
+                <label class="summary-filter"><input id="summary-incomplete-only" type="checkbox" style="">要確認のみ</label>
+                <button id="copy-summary-button" class="button button-sm button-secondary icon-only" type="button" aria-label="サマリーをコピー" title="サマリーをコピー（Slack / メール用）">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"></rect><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"></path></svg>
+                </button>
+                <button id="print-summary-button" class="button button-sm button-secondary icon-only" type="button" aria-label="印刷" title="印刷 / A4 PDF保存">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V2h12v7"></path><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path><path d="M6 14h12v8H6z"></path></svg>
+                </button>
+                <button id="download-excel-button" class="button button-sm button-primary" type="button" aria-label="Excelを作成" title="Excelを作成">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+                  <span class="excel-label-full" aria-hidden="true">Excelを作成</span>
+                  <span class="excel-label-compact" aria-hidden="true">Excel</span>
+                </button>
+              </div>
+            </div>
+            <p id="excel-download-ready" class="download-ready" role="status" hidden="">
+              Excelの準備ができました：<a id="excel-download-link" download="" rel="noopener"></a>
+            </p>
+            <div class="table-scroll">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">日付</th>
+                    <th scope="col">区分</th>
+                    <th scope="col">出勤</th>
+                    <th scope="col">退勤</th>
+                    <th scope="col">休憩</th>
+                    <th scope="col">実働</th>
+                    <th scope="col">交通手段</th>
+                    <th scope="col">経路</th>
+                    <th scope="col">片道</th>
+                    <th scope="col">交通区分</th>
+                    <th scope="col">合計</th>
+                  </tr>
+                </thead>
+                <tbody id="summary-table-body"><tr><td><button class="text-button-link" type="button" aria-label="2026年10月1日の記録を編集">1日（木）</button></td><td>出社</td><td>09:58</td><td>18:58</td><td>60分</td><td>8:00</td><td>鉄道</td><td>三鷹 → 新宿</td><td>￥230</td><td>往復</td><td>￥460</td></tr><tr><td><button class="text-button-link" type="button" aria-label="2026年10月2日の記録を編集">2日（金）</button></td><td>在宅</td><td>09:55</td><td>19:10</td><td>60分</td><td>8:15</td><td></td><td></td><td></td><td></td><td></td></tr><tr><td><button class="text-button-link" type="button" aria-label="2026年10月3日の記録を編集">3日（土）</button></td><td>休日</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr><tr><td><button class="text-button-link" type="button" aria-label="2026年10月4日の記録を編集">4日（日）</button></td><td>休日</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr><tr><td><button class="text-button-link" type="button" aria-label="2026年10月5日の記録を編集">5日（月）</button></td><td>在宅</td><td>09:50</td><td>18:50</td><td>60分</td><td>8:00</td><td></td><td></td><td></td><td></td><td></td></tr><tr><td><button class="text-button-link" type="button" aria-label="2026年10月6日の記録を編集">6日（火）</button></td><td>出社</td><td>09:58</td><td>18:58</td><td>60分</td><td>8:00</td><td>鉄道</td><td>三鷹 → 新宿</td><td>￥230</td><td>往復</td><td>￥460</td></tr><tr><td><button class="text-button-link" type="button" aria-label="2026年10月7日の記録を編集">7日（水）</button></td><td>出社</td><td>09:58</td><td>19:13</td><td>60分</td><td>8:15</td><td>鉄道</td><td>三鷹 → 新宿</td><td>￥230</td><td>往復</td><td>￥460</td></tr><tr><td><button class="text-button-link" type="button" aria-label="2026年10月8日の記録を編集">8日（木）</button></td><td>出社</td><td>09:45</td><td>20:00</td><td>60分</td><td>9:15</td><td>鉄道</td><td>三鷹 → 新宿</td><td>￥230</td><td>往復</td><td>￥460</td></tr><tr><td><button class="text-button-link" type="button" aria-label="2026年10月9日の記録を編集">9日（金）</button></td><td>在宅</td><td>09:50</td><td>19:05</td><td>60分</td><td>8:15</td><td></td><td></td><td></td><td></td><td></td></tr><tr><td><button class="text-button-link" type="button" aria-label="2026年10月10日の記録を編集">10日（土）</button></td><td>休日</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr><tr><td><button class="text-button-link" type="button" aria-label="2026年10月11日の記録を編集">11日（日）</button></td><td>休日</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr><tr><td><button class="text-button-link" type="button" aria-label="2026年10月12日の記録を編集">12日（月）</button></td><td>祝日(スポーツの日)</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr><tr><td><button class="text-button-link" type="button" aria-label="2026年10月13日の記録を編集">13日（火）</button></td><td>出社</td><td>09:55</td><td>19:10</td><td>60分</td><td>8:15</td><td>鉄道</td><td>三鷹 → 新宿</td><td>￥230</td><td>往復</td><td>￥460</td></tr><tr><td><button class="text-button-link" type="button" aria-label="2026年10月14日の記録を編集">14日（水）</button></td><td>出社</td><td>09:55</td><td>19:35</td><td>60分</td><td>8:40</td><td>鉄道</td><td>三鷹 → 新宿</td><td>￥230</td><td>往復</td><td>￥460</td></tr><tr><td><button class="text-button-link" type="button" aria-label="2026年10月15日の記録を編集">15日（木）</button></td><td>出社</td><td>09:50</td><td>19:05</td><td>60分</td><td>8:15</td><td>鉄道</td><td>三鷹 → 新宿</td><td>￥230</td><td>往復</td><td>￥460</td></tr><tr><td><button class="text-button-link" type="button" aria-label="2026年10月16日の記録を編集">16日（金）</button></td><td>在宅</td><td>09:50</td><td>19:00</td><td>60分</td><td>8:10</td><td></td><td></td><td></td><td></td><td></td></tr><tr><td><button class="text-button-link" type="button" aria-label="2026年10月17日の記録を編集">17日（土）</button></td><td>休日</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr><tr><td><button class="text-button-link" type="button" aria-label="2026年10月18日の記録を編集">18日（日）</button></td><td>休日</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr><tr><td><button class="text-button-link" type="button" aria-label="2026年10月19日の記録を編集">19日（月）</button></td><td>在宅</td><td>09:58</td><td>18:58</td><td>60分</td><td>8:00</td><td></td><td></td><td></td><td></td><td></td></tr><tr><td><button class="text-button-link" type="button" aria-label="2026年10月20日の記録を編集">20日（火）</button></td><td>出社</td><td>09:50</td><td>21:20</td><td>60分</td><td>10:30</td><td>鉄道</td><td>三鷹 → 新宿</td><td>￥230</td><td>往復</td><td>￥460</td></tr><tr><td><button class="text-button-link" type="button" aria-label="2026年10月21日の記録を編集">21日（水）</button></td><td>出社</td><td>09:55</td><td>19:10</td><td>60分</td><td>8:15</td><td>鉄道</td><td>三鷹 → 新宿</td><td>￥230</td><td>往復</td><td>￥460</td></tr><tr><td><button class="text-button-link" type="button" aria-label="2026年10月22日の記録を編集">22日（木）</button></td><td>出社</td><td>10:00</td><td>19:10</td><td>60分</td><td>8:10</td><td>鉄道</td><td>三鷹 → 新宿</td><td>￥230</td><td>往復</td><td>￥460</td></tr><tr><td><button class="text-button-link" type="button" aria-label="2026年10月23日の記録を編集">23日（金）</button></td><td>有給</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr><tr><td><button class="text-button-link" type="button" aria-label="2026年10月24日の記録を編集">24日（土）</button></td><td>休日</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr><tr><td><button class="text-button-link" type="button" aria-label="2026年10月25日の記録を編集">25日（日）</button></td><td>休日</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr><tr><td><button class="text-button-link" type="button" aria-label="2026年10月26日の記録を編集">26日（月）</button></td><td>在宅</td><td>09:45</td><td>18:45</td><td>60分</td><td>8:00</td><td></td><td></td><td></td><td></td><td></td></tr><tr><td><button class="text-button-link" type="button" aria-label="2026年10月27日の記録を編集">27日（火）</button></td><td>出社</td><td>09:45</td><td>18:50</td><td>60分</td><td>8:05</td><td>鉄道</td><td>三鷹 → 新宿</td><td>￥230</td><td>往復</td><td>￥460</td></tr><tr><td><button class="text-button-link" type="button" aria-label="2026年10月28日の記録を編集">28日（水）</button></td><td>出社</td><td>09:45</td><td>19:45</td><td>60分</td><td>9:00</td><td>鉄道</td><td>三鷹 → 新宿</td><td>￥230</td><td>往復</td><td>￥460</td></tr><tr><td><button class="text-button-link" type="button" aria-label="2026年10月29日の記録を編集">29日（木）</button></td><td>出社</td><td>09:58</td><td>19:08</td><td>60分</td><td>8:10</td><td>鉄道</td><td>三鷹 → 新宿</td><td>￥230</td><td>往復</td><td>￥460</td></tr><tr><td><button class="text-button-link" type="button" aria-label="2026年10月30日の記録を編集">30日（金）</button></td><td>在宅</td><td>10:00</td><td>19:05</td><td>60分</td><td>8:05</td><td></td><td></td><td></td><td></td><td></td></tr><tr><td><button class="text-button-link" type="button" aria-label="2026年10月31日の記録を編集">31日（土）</button></td><td>休日</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td></tr></tbody>
+              </table>
+            </div>
+            <div id="holiday-source-note" class="source-note" data-incomplete="true">祝日情報：通用ルールによる推算（特例の祝日移動等は反映されません）</div>
+          </section>
+        </section>
+
+        <section id="page-settings" class="page" data-page-panel="settings" aria-labelledby="settings-title" hidden="">
+          <div class="page-heading">
+            <div>
+              <p class="eyebrow">Personal settings</p>
+              <h1 id="settings-title">個人設定</h1>
+            </div>
+          </div>
+
+          <div class="settings-grid">
+            <section class="panel settings-card" aria-labelledby="profile-details-title">
+              <div class="panel-heading"><h2 id="profile-details-title">基本情報</h2></div>
+              <form id="profile-form" class="stack compact" novalidate="">
+                <div class="field">
+                  <label for="profile-username">ログイン名</label>
+                  <input id="profile-username" type="text" readonly="" aria-describedby="username-help" style="" value="sato">
+                  <small id="username-help">ログインに使用する識別子です。変更できません。</small>
+                </div>
+                <div class="field">
+                  <label for="profile-display-name">氏名（Excel表示名）</label>
+                  <input id="profile-display-name" type="text" autocomplete="name" maxlength="80" required="" aria-describedby="display-name-help" style="" value="佐藤 美咲">
+                  <small id="display-name-help">画面上の氏名と、Excel内およびファイル名に使用します。</small>
+                </div>
+                <div class="export-name-preview" aria-live="polite">
+                  <span>Excelファイル名</span>
+                  <output id="excel-filename-preview" for="profile-display-name">勤怠表_佐藤 美咲_202610.xlsx</output>
+                </div>
+                <button class="button button-primary" type="submit">プロフィールを保存</button>
+              </form>
+            </section>
+
+            <section class="panel settings-card" aria-labelledby="work-defaults-title">
+              <div class="panel-heading"><h2 id="work-defaults-title">勤務の既定値</h2></div>
+              <form id="work-defaults-form" class="stack compact" novalidate="">
+                <div class="field-grid">
+                  <div class="field">
+                    <label for="profile-clock-in">既定の出勤時刻</label>
+                    <div class="time-stepper-wrapper">
+                      <input id="profile-clock-in" type="time" step="60" class="time-input" style="" value="10:00">
+                      <div class="time-stepper-btns">
+                        <button type="button" class="stepper-btn stepper-up" aria-label="15分進める" data-time-target="profile-clock-in" data-step="15">▲</button>
+                        <button type="button" class="stepper-btn stepper-down" aria-label="15分戻す" data-time-target="profile-clock-in" data-step="-15">▼</button>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="field">
+                    <label for="profile-clock-out">既定の退勤時刻</label>
+                    <div class="time-stepper-wrapper">
+                      <input id="profile-clock-out" type="time" step="60" class="time-input" style="" value="19:00">
+                      <div class="time-stepper-btns">
+                        <button type="button" class="stepper-btn stepper-up" aria-label="15分進める" data-time-target="profile-clock-out" data-step="15">▲</button>
+                        <button type="button" class="stepper-btn stepper-down" aria-label="15分戻す" data-time-target="profile-clock-out" data-step="-15">▼</button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div class="field-grid">
+                  <div class="field">
+                    <label for="profile-break">既定の休憩時間（分）</label>
+                    <input id="profile-break" type="number" inputmode="numeric" min="0" max="480" step="1" required="" style="" value="60">
+                  </div>
+                  <div class="field">
+                    <label for="profile-work-type">既定の勤務区分</label>
+                    <select id="profile-work-type" required="">
+                      <option value="office" selected="">出社</option>
+                      <option value="remote">在宅</option>
+                    </select>
+                  </div>
+                </div>
+                <button class="button button-primary" type="submit">勤務設定を保存</button>
+              </form>
+            </section>
+
+            <section class="panel settings-card" aria-labelledby="commute-settings-title">
+              <div class="panel-heading"><h2 id="commute-settings-title">通勤設定</h2></div>
+              <form id="commute-form" class="stack compact" novalidate="">
+                <div class="field-grid">
+                  <div class="field">
+                    <label for="profile-transport-origin">出発地（駅・停留所など）</label>
+                    <input id="profile-transport-origin" type="text" maxlength="120" style="" value="三鷹">
+                  </div>
+                  <div class="field">
+                    <label for="profile-transport-destination">到着地（駅・停留所など）</label>
+                    <input id="profile-transport-destination" type="text" maxlength="120" style="" value="新宿">
+                  </div>
+                </div>
+                <div class="field-grid">
+                  <div class="field">
+                    <label for="profile-transport-mode">既定の交通手段</label>
+                    <select id="profile-transport-mode">
+                      <option value="rail" selected="">鉄道</option>
+                      <option value="bus">バス</option>
+                      <option value="taxi">タクシー</option>
+                      <option value="other">その他</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="profile-one-way-fare">既定の片道運賃（円）</label>
+                    <input id="profile-one-way-fare" type="number" inputmode="numeric" min="0" max="100000" step="1" style="" value="230">
+                  </div>
+                </div>
+                <div class="field">
+                  <label for="profile-trip-type">既定の交通区分</label>
+                  <select id="profile-trip-type">
+                    <option value="">未選択</option>
+                    <option value="round_trip" selected="">往復</option>
+                    <option value="one_way">片道</option>
+                  </select>
+                </div>
+                <button class="button button-primary" type="submit">通勤設定を保存</button>
+              </form>
+            </section>
+
+            <section class="panel settings-card" aria-labelledby="password-form-title">
+              <div class="panel-heading"><h2 id="password-form-title">パスワード変更</h2></div>
+              <form id="password-form" class="stack compact" novalidate="">
+                <!-- Tells password managers which account the new password belongs to. -->
+                <input id="password-form-username" type="text" autocomplete="username" hidden="" value="sato" style="">
+                <div class="field">
+                  <label for="current-password">現在のパスワード</label>
+                  <input id="current-password" type="password" autocomplete="current-password" maxlength="128" required="" style="">
+                </div>
+                <div class="field">
+                  <label for="new-password">新しいパスワード</label>
+                  <input id="new-password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required="" style="">
+                </div>
+                <div class="field">
+                  <label for="new-password-confirm">新しいパスワード（確認）</label>
+                  <input id="new-password-confirm" name="new_password_confirm" type="password" autocomplete="new-password" minlength="12" maxlength="128" required="" style="">
+                </div>
+                <button class="button" type="submit">パスワードを変更</button>
+              </form>
+            </section>
+          </div>
+        </section>
+
+        <section id="page-admin" class="page" data-page-panel="admin" aria-labelledby="admin-title" hidden="">
+          <div class="page-heading">
+            <div>
+              <p class="eyebrow">Administration</p>
+              <h1 id="admin-title">管理</h1>
+            </div>
+            <div class="month-control">
+              <button class="icon-button" type="button" data-month-target="admin" data-month-delta="-1" aria-label="前月">‹</button>
+              <div class="month-select" role="group" aria-label="管理対象月">
+                <select id="admin-year-select" data-month-select="admin" aria-label="年"><option value="2016">2016年</option><option value="2017">2017年</option><option value="2018">2018年</option><option value="2019">2019年</option><option value="2020">2020年</option><option value="2021">2021年</option><option value="2022">2022年</option><option value="2023">2023年</option><option value="2024">2024年</option><option value="2025">2025年</option><option value="2026" selected="">2026年</option><option value="2027">2027年</option></select>
+                <select id="admin-month-select" data-month-select="admin" aria-label="月"><option value="01">1月</option><option value="02">2月</option><option value="03">3月</option><option value="04">4月</option><option value="05">5月</option><option value="06">6月</option><option value="07">7月</option><option value="08">8月</option><option value="09">9月</option><option value="10">10月</option><option value="11" selected="">11月</option><option value="12">12月</option></select>
+              </div>
+              <button class="icon-button" type="button" data-month-target="admin" data-month-delta="1" aria-label="翌月">›</button>
+              <button id="admin-month-current-btn" class="month-current-btn" type="button" data-month-current="admin">今月</button>
+            </div>
+          </div>
+
+          <div class="admin-grid">
+            <section class="panel">
+              <div class="panel-heading"><h2>ユーザー追加</h2></div>
+              <form id="admin-add-user-form" class="stack compact" novalidate="">
+                <div class="field-grid">
+                  <div class="field"><label for="admin-new-username">ログイン名</label><input id="admin-new-username" type="text" minlength="3" maxlength="64" pattern="[A-Za-z0-9._-]+" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" required="" style="" value=""></div>
+                  <div class="field"><label for="admin-new-name">氏名</label><input id="admin-new-name" type="text" maxlength="80" autocomplete="off" required="" style="" value=""></div>
+                </div>
+                <div class="field"><label for="admin-new-password">初期パスワード</label><input id="admin-new-password" type="password" minlength="12" maxlength="128" autocomplete="new-password" required="" style=""></div>
+                <div class="inline-options">
+                  <label><input id="admin-new-is-admin" type="checkbox" style=""> 管理者として作成</label>
+                </div>
+                <button class="button button-primary" type="submit">ユーザーを追加</button>
+              </form>
+            </section>
+
+            <section class="panel">
+              <div class="panel-heading"><h2>ユーザー一覧</h2></div>
+              <div class="table-scroll">
+                <table>
+                  <thead><tr><th scope="col">氏名</th><th scope="col">ログイン名</th><th scope="col">権限</th><th scope="col">操作</th></tr></thead>
+                  <tbody id="admin-user-list"></tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+
+          <section class="panel">
+            <div class="panel-heading"><h2>月次勤務概要</h2></div>
+            <div class="table-scroll">
+              <table>
+                <thead><tr><th scope="col">氏名</th><th scope="col">出社</th><th scope="col">在宅</th><th scope="col">有給</th><th scope="col">欠勤</th><th scope="col">所定</th><th scope="col">未完了</th><th scope="col">実働</th><th scope="col">交通費</th></tr></thead>
+                <tbody id="admin-overview-body"></tbody>
+              </table>
+            </div>
+          </section>
+        </section>
+      </main>
+    </div>
+
+    <dialog id="record-dialog" class="record-dialog" aria-labelledby="record-dialog-title">
+      <form id="record-form" method="dialog" novalidate="">
+        <div class="dialog-heading">
+          <div>
+            <p class="eyebrow">Record editor</p>
+            <h2 id="record-dialog-title">勤務記録を編集</h2>
+          </div>
+          <button id="close-record-dialog" class="icon-button" type="button" aria-label="閉じる">×</button>
+        </div>
+        <div id="record-date-context" class="date-context"></div>
+        <input id="record-date" type="hidden" style="" value="">
+        <div id="record-conflict" class="record-conflict" role="alert" hidden="">
+          <p>ほかの画面で記録が変更されました。入力内容は保持しています。必要な内容を控えてから、最新の記録を読み込んでください。</p>
+          <button id="reload-record-button" type="button" class="button button-sm">最新の記録を読み込む</button>
+        </div>
+
+        <div class="field-grid">
+          <div class="field">
+            <label for="record-work-type">勤務区分</label>
+            <select id="record-work-type">
+              <option value="office" selected="">出社</option>
+              <option value="remote">在宅</option>
+              <option value="paid_leave">有給</option>
+              <option value="holiday">休日</option>
+              <option value="absent">欠勤</option>
+            </select>
+          </div>
+          <div class="field" data-record-working-field="">
+            <div class="field-label-row">
+              <label for="record-break">休憩（分）</label>
+              <div class="preset-chips" data-preset-target="record-break">
+                <button type="button" class="chip-btn" data-value="0">0分</button>
+                <button type="button" class="chip-btn" data-value="45">45分</button>
+                <button type="button" class="chip-btn" data-value="60">60分</button>
+              </div>
+            </div>
+            <input id="record-break" type="number" inputmode="numeric" min="0" max="480" step="1" style="" value="">
+          </div>
+        </div>
+        <div class="field-grid" data-record-working-field="">
+          <div class="field">
+            <div class="field-label-row">
+              <label for="record-clock-in">出勤</label>
+              <button id="apply-default-times-button" type="button" class="text-button-link">既定時刻を適用</button>
+            </div>
+            <div class="time-stepper-wrapper">
+              <input id="record-clock-in" type="time" step="60" class="time-input" style="" value="">
+              <div class="time-stepper-btns">
+                <button type="button" class="stepper-btn stepper-up" aria-label="15分進める" data-time-target="record-clock-in" data-step="15">▲</button>
+                <button type="button" class="stepper-btn stepper-down" aria-label="15分戻す" data-time-target="record-clock-in" data-step="-15">▼</button>
+              </div>
+            </div>
+          </div>
+          <div class="field">
+            <label for="record-clock-out">退勤</label>
+            <div class="time-stepper-wrapper">
+              <input id="record-clock-out" type="time" step="60" class="time-input" style="" value="">
+              <div class="time-stepper-btns">
+                <button type="button" class="stepper-btn stepper-up" aria-label="15分進める" data-time-target="record-clock-out" data-step="15">▲</button>
+                <button type="button" class="stepper-btn stepper-down" aria-label="15分戻す" data-time-target="record-clock-out" data-step="-15">▼</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="field-grid">
+          <div class="field" data-record-office-field=""><label for="record-one-way-fare">片道運賃（円）</label><input id="record-one-way-fare" type="number" inputmode="numeric" min="0" max="100000" step="1" style="" value=""></div>
+          <div class="field" data-record-office-field="">
+            <label for="record-transport-mode">交通手段</label>
+            <select id="record-transport-mode">
+              <option value="rail" selected="">鉄道</option>
+              <option value="bus">バス</option>
+              <option value="taxi">タクシー</option>
+              <option value="other">その他</option>
+            </select>
+          </div>
+        </div>
+        <div class="field-grid">
+          <div class="field" data-record-office-field="">
+            <label for="record-transport-origin">出発地（駅・停留所など）</label>
+            <input id="record-transport-origin" type="text" maxlength="120" style="" value="">
+          </div>
+          <div class="field" data-record-office-field="">
+            <label for="record-transport-destination">到着地（駅・停留所など）</label>
+            <input id="record-transport-destination" type="text" maxlength="120" style="" value="">
+          </div>
+        </div>
+        <div class="field-grid">
+          <div class="field" data-record-office-field="">
+            <label for="record-trip-type">交通区分</label>
+            <select id="record-trip-type">
+              <option value="" selected="">未選択</option>
+              <option value="round_trip">往復</option>
+              <option value="one_way">片道</option>
+            </select>
+          </div>
+          <div class="fare-preview" data-record-office-field=""><span>交通費合計</span><strong id="record-fare-preview">¥0</strong></div>
+        </div>
+        <div class="field">
+          <label for="record-memo">備考</label>
+          <textarea id="record-memo" rows="3" maxlength="500" style=""></textarea>
+        </div>
+        <div class="dialog-actions">
+          <button id="delete-record-button" class="button button-danger" type="button">記録を削除</button>
+          <div class="button-row">
+            <button id="cancel-record-button" class="button" type="button">キャンセル</button>
+            <button class="button button-primary" type="submit">保存</button>
+          </div>
+        </div>
+      </form>
+      <div class="toast-region dialog-toast-region" role="status" aria-live="polite" aria-atomic="true"></div>
+    </dialog>
+
+    <dialog id="admin-user-dialog" class="record-dialog" aria-labelledby="admin-user-dialog-title">
+      <form id="admin-user-form" method="dialog" novalidate="">
+        <div class="dialog-heading">
+          <div>
+            <p class="eyebrow">User editor</p>
+            <h2 id="admin-user-dialog-title">ユーザーを編集</h2>
+          </div>
+          <button id="close-admin-user-dialog" class="icon-button" type="button" aria-label="閉じる">×</button>
+        </div>
+        <div id="admin-user-context" class="date-context"></div>
+
+        <div class="field-grid">
+          <div class="field">
+            <label for="admin-edit-name">氏名（Excel表示名）</label>
+            <input id="admin-edit-name" type="text" maxlength="80" autocomplete="off" required="" style="" value="">
+          </div>
+          <div class="field">
+            <label for="admin-edit-work-type">既定の勤務区分</label>
+            <select id="admin-edit-work-type">
+              <option value="office" selected="">出社</option>
+              <option value="remote">在宅</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="inline-options">
+          <label><input id="admin-edit-is-admin" type="checkbox" style=""> 管理者権限を付与</label>
+        </div>
+        <small id="admin-edit-is-admin-help" class="muted" hidden="">自分自身の権限は変更できません。</small>
+
+        <div class="field-grid">
+          <div class="field">
+            <label for="admin-edit-clock-in">既定の出勤時刻</label>
+            <div class="time-stepper-wrapper">
+              <input id="admin-edit-clock-in" type="time" step="60" class="time-input" style="" value="">
+              <div class="time-stepper-btns">
+                <button type="button" class="stepper-btn stepper-up" aria-label="15分進める" data-time-target="admin-edit-clock-in" data-step="15">▲</button>
+                <button type="button" class="stepper-btn stepper-down" aria-label="15分戻す" data-time-target="admin-edit-clock-in" data-step="-15">▼</button>
+              </div>
+            </div>
+          </div>
+          <div class="field">
+            <label for="admin-edit-clock-out">既定の退勤時刻</label>
+            <div class="time-stepper-wrapper">
+              <input id="admin-edit-clock-out" type="time" step="60" class="time-input" style="" value="">
+              <div class="time-stepper-btns">
+                <button type="button" class="stepper-btn stepper-up" aria-label="15分進める" data-time-target="admin-edit-clock-out" data-step="15">▲</button>
+                <button type="button" class="stepper-btn stepper-down" aria-label="15分戻す" data-time-target="admin-edit-clock-out" data-step="-15">▼</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="field-grid">
+          <div class="field">
+            <label for="admin-edit-break">既定の休憩時間（分）</label>
+            <input id="admin-edit-break" type="number" inputmode="numeric" min="0" max="480" step="1" style="" value="">
+          </div>
+          <div class="field">
+            <label for="admin-edit-one-way-fare">既定の片道運賃（円）</label>
+            <input id="admin-edit-one-way-fare" type="number" inputmode="numeric" min="0" max="100000" step="1" style="" value="">
+          </div>
+        </div>
+
+        <div class="field-grid">
+          <div class="field">
+            <label for="admin-edit-transport-mode">既定の交通手段</label>
+            <select id="admin-edit-transport-mode">
+              <option value="rail" selected="">鉄道</option>
+              <option value="bus">バス</option>
+              <option value="taxi">タクシー</option>
+              <option value="other">その他</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="admin-edit-trip-type">既定の交通区分</label>
+            <select id="admin-edit-trip-type">
+              <option value="round_trip" selected="">往復</option>
+              <option value="one_way">片道</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field-grid">
+          <div class="field">
+            <label for="admin-edit-transport-origin">出発地（駅・停留所など）</label>
+            <input id="admin-edit-transport-origin" type="text" maxlength="120" style="" value="">
+          </div>
+          <div class="field">
+            <label for="admin-edit-transport-destination">到着地（駅・停留所など）</label>
+            <input id="admin-edit-transport-destination" type="text" maxlength="120" style="" value="">
+          </div>
+        </div>
+
+        <div class="dialog-section">
+          <div class="field">
+            <div class="field-label-row">
+              <label for="admin-edit-password">パスワードをリセット</label>
+              <button id="admin-reset-password-button" type="button" class="text-button-link">リセットを実行</button>
+            </div>
+            <input id="admin-edit-password" type="password" minlength="12" maxlength="128" autocomplete="new-password" placeholder="新しいパスワード（12〜128文字）" style="">
+          </div>
+          <small id="admin-reset-password-help" class="muted">リセットすると対象ユーザーの全セッションが無効になります。</small>
+        </div>
+
+        <div class="dialog-actions">
+          <div class="button-row">
+            <button id="cancel-admin-user-button" class="button" type="button">キャンセル</button>
+            <button class="button button-primary" type="submit">保存</button>
+          </div>
+        </div>
+      </form>
+      <div class="toast-region dialog-toast-region" role="status" aria-live="polite" aria-atomic="true"></div>
+    </dialog>
+
+    <div id="toast-region" class="toast-region" role="status" aria-live="polite" aria-atomic="true"><div class="toast" data-kind="success">退勤を記録しました。</div></div>
+  
+
+</body></html>

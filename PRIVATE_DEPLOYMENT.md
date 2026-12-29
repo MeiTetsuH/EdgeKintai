@@ -10,6 +10,7 @@ This fork preserves the customized personal EdgeKintai deployment (`worktime` / 
 - `README.md`: the top `Deploy to Cloudflare` button points to `https://github.com/MeiTetsuH/EdgeKintai` so one-click deployment installs this customized fork rather than the upstream template.
 - `vitest.config.mts`: the marked deployment-only block reads the actual probe allowlist from `wrangler.jsonc` and appends it to the isolated test bindings without loading `.dev.vars`.
 - `test/private-health-cors.test.ts`: verifies the real deployment origins independently of upstream health tests.
+- `artifacts/intro-film/`: archived source scripts, anonymous DOM snapshots, and master assets for the Japanese README intro video (ignored by Wrangler asset bundling).
 - This document.
 
 ## One-click redeployment and D1 backup restore

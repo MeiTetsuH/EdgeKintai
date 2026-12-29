@@ -1,0 +1,574 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<title>EdgeKintai — intro film</title>
+<style>
+:root {
+  --ink: #080b0e; --bg: #0d1115; --surface: #13191f; --raised: #192129; --line: #2a3742; --line-strong: #3a4a57;
+  --text: #e8edf1; --muted: #96a4af; --subtle: #667580; --gold: #e5c276; --gold-strong: #f4d58d; --success: #6ed3a5;
+  --mincho: "Hiragino Mincho ProN", "Hiragino Mincho Pro", "Yu Mincho", serif;
+  --gothic: "Hiragino Sans", "Hiragino Kaku Gothic ProN", sans-serif;
+  --latin: "Avenir Next", "Helvetica Neue", sans-serif;
+  --mono: "SF Mono", Menlo, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #000; }
+#stage { position: relative; width: 1920px; height: 1080px; overflow: hidden; background: var(--ink);
+  font-family: var(--gothic); color: var(--text); -webkit-font-smoothing: antialiased; }
+#stage > div, #stage > svg { position: absolute; }
+.glow { width: 2200px; height: 2200px; border-radius: 50%; left: 0; top: 0; }
+#glow-a { background: radial-gradient(closest-side, rgba(229,194,118,.115), rgba(229,194,118,0)); }
+#glow-b { background: radial-gradient(closest-side, rgba(120,170,205,.085), rgba(120,170,205,0)); }
+#world { left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; }
+#world > * { position: absolute; }
+#dots { left: -2400px; top: -1600px; width: 7600px; height: 5600px;
+  background-image: radial-gradient(circle, rgba(232,237,241,.075) 1.1px, transparent 1.6px); background-size: 56px 56px; }
+
+/* ---- cover block (world space) ---------------------------------------- */
+.brand { display: flex; align-items: center; gap: 16px; }
+.mark { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 15px; border: 1.5px solid var(--gold);
+  background: linear-gradient(160deg, rgba(229,194,118,.20), rgba(229,194,118,.06)); color: var(--gold);
+  font: 600 27px/1 var(--gothic); }
+.wordmark { font: 500 31px/1 var(--latin); letter-spacing: .035em; color: var(--text); }
+#cover { left: -600px; top: 214px; width: 560px; }
+#cover h1 { margin: 58px 0 0; font: 600 84px/1.3 var(--mincho); letter-spacing: .03em; color: #f3f5f7; white-space: nowrap; }
+#cover .rule { margin: 44px 0 30px; width: 76px; height: 1.5px; background: var(--gold); }
+#cover p { margin: 0; font: 300 23.5px/1.85 var(--gothic); letter-spacing: .05em; color: var(--muted); }
+#cover .tags { margin-top: 44px; font: 600 13.5px/1 var(--latin); letter-spacing: .3em; color: var(--gold); }
+
+/* ---- browser window ---------------------------------------------------- */
+.win { position: relative; width: 1280px; border-radius: 14px; overflow: hidden; background: var(--bg);
+  box-shadow: 0 0 0 1px rgba(255,255,255,.085), 0 70px 150px -40px rgba(0,0,0,.85), 0 24px 50px -24px rgba(0,0,0,.7); }
+.win .bar { position: relative; height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 16px; background: #161c22; border-bottom: 1px solid rgba(255,255,255,.06); }
+.win .bar i { width: 10px; height: 10px; border-radius: 50%; background: #323d47; }
+.win .url { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); min-width: 300px; height: 24px; padding: 0 14px; border-radius: 7px;
+  background: rgba(255,255,255,.05); font: 500 12px/24px var(--latin); letter-spacing: .04em; color: #8693a0; text-align: center; }
+.win .view { position: relative; width: 1280px; height: 880px; overflow: hidden; background: var(--bg); }
+iframe { position: absolute; left: 0; top: 0; border: 0; display: block; background: var(--bg); }
+.win iframe { width: 1280px; height: 880px; }
+
+/* ---- output sheets ----------------------------------------------------- */
+.sheet { overflow: hidden; border-radius: 5px; background: #fff; transform-origin: 0 0;
+  box-shadow: 0 0 0 1px rgba(0,0,0,.25), 0 60px 130px -30px rgba(0,0,0,.8), 0 20px 44px -20px rgba(0,0,0,.6); }
+.sheet img { display: block; width: 100%; }
+.tab { transform-origin: 0 100%; white-space: nowrap; font: 500 17px/1 var(--latin); letter-spacing: .06em; color: var(--muted); }
+#tab-a4 { padding: 9px 14px 8px 9px; border-radius: 8px; background: rgba(8,11,14,.86); color: #c9d2d9; z-index: 2; }
+.tab b { display: inline-block; margin-right: 12px; padding: 5px 9px 4px; border-radius: 5px; border: 1px solid rgba(229,194,118,.5);
+  font: 600 12px/1 var(--latin); letter-spacing: .2em; color: var(--gold); vertical-align: 1px; }
+
+/* ---- phones ------------------------------------------------------------ */
+.phone { width: 418px; height: 872px; padding: 14px; border-radius: 62px; background: #07090b;
+  box-shadow: 0 0 0 1.5px #39444e, 0 0 0 5px #11161b, 0 0 0 6px #2a333c, 0 70px 140px -40px rgba(0,0,0,.9), 0 24px 50px -24px rgba(0,0,0,.7); }
+.phone .screen { position: relative; width: 390px; height: 844px; border-radius: 48px; overflow: hidden; background: #0d1115; }
+.phone iframe { width: 390px; height: 844px; }
+.phone .island { position: absolute; left: 50%; top: 11px; width: 104px; height: 30px; margin-left: -52px; border-radius: 15px; background: #000; z-index: 3; }
+.touch { width: 0; height: 0; }
+.touch i { position: absolute; left: -30px; top: -30px; width: 60px; height: 60px; border-radius: 50%; border: 2px solid rgba(255,255,255,.85); background: rgba(255,255,255,.2); }
+
+/* ---- deploy card ------------------------------------------------------- */
+#deploy { left: -700px; top: 1480px; width: 640px; border-radius: 16px; background: #11171d; overflow: hidden;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.085), 0 70px 150px -40px rgba(0,0,0,.85), 0 24px 50px -24px rgba(0,0,0,.7); }
+#deploy .bar { height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 16px; background: #161c22; border-bottom: 1px solid rgba(255,255,255,.06); }
+#deploy .bar i { width: 10px; height: 10px; border-radius: 50%; background: #323d47; }
+#deploy .body { padding: 34px 38px 38px; }
+#deploy .cmd { font: 500 27px/1.2 var(--mono); color: var(--text); white-space: pre; height: 34px; }
+#deploy .cmd span { color: var(--gold); }
+#deploy .cmd u { display: inline-block; width: 14px; height: 29px; margin-left: 3px; background: var(--gold); vertical-align: -5px; text-decoration: none; }
+#deploy ol { list-style: none; margin: 30px 0 0; padding: 26px 0 0; border-top: 1px solid var(--line); display: grid; gap: 15px; }
+#deploy li { display: flex; align-items: center; gap: 16px; font: 400 23px/1 var(--gothic); letter-spacing: .03em; color: var(--muted); }
+#deploy li svg { width: 26px; height: 26px; flex: none; }
+#deploy .foot { margin-top: 30px; padding-top: 24px; border-top: 1px solid var(--line); display: flex; justify-content: space-between;
+  font: 600 13px/1 var(--latin); letter-spacing: .26em; color: var(--subtle); }
+#deploy .foot b { color: var(--gold); font-weight: 600; }
+
+/* ---- screen-space overlays -------------------------------------------- */
+#ring { left: 0; top: 0; width: 0; height: 0; }
+#ring i { position: absolute; left: -26px; top: -26px; width: 52px; height: 52px; border-radius: 50%; border: 2px solid var(--gold-strong); }
+#cursor { left: 0; top: 0; width: 34px; height: 34px; filter: drop-shadow(0 4px 8px rgba(0,0,0,.55)); }
+#scrim { inset: 0; background: radial-gradient(ellipse 2150px 780px at 0% 100%, rgba(6,9,12,.97), rgba(6,9,12,.94) 42%, rgba(6,9,12,.62) 64%, rgba(6,9,12,0) 88%); }
+#scrim-narrow { inset: 0; background: radial-gradient(ellipse 1000px 760px at 0% 100%, rgba(6,9,12,.9), rgba(6,9,12,.8) 45%, rgba(6,9,12,0) 86%); }
+.win .shade { position: absolute; inset: 0; background: #070a0d; opacity: 0; pointer-events: none; }
+#vignette { inset: 0; background: radial-gradient(ellipse 75% 75% at 50% 50%, rgba(0,0,0,0) 55%, rgba(0,0,0,.42) 100%); }
+.cap { left: 112px; bottom: 84px; width: 1300px; }
+.cap .eye { display: flex; align-items: center; gap: 18px; font: 600 16px/1 var(--latin); letter-spacing: .32em; color: var(--gold); }
+.cap .eye i { width: 46px; height: 1.5px; background: var(--gold); }
+.cap .clip { overflow: hidden; margin-top: 20px; padding: 6px 0 10px; }
+.cap h2 { margin: 0; font: 600 62px/1.22 var(--mincho); letter-spacing: .045em; color: #f6f7f9; white-space: nowrap; }
+.cap p { margin: 8px 0 0; font: 300 25px/1.4 var(--gothic); letter-spacing: .08em; color: #aeb9c2; }
+#caps { inset: 0; }
+#dim { inset: 0; background: rgba(6,9,12,.9); }
+#end { inset: 0; display: grid; place-items: center; }
+#end .inner { display: flex; flex-direction: column; align-items: center; text-align: center; }
+#end .clip { overflow: hidden; padding: 6px 0 12px; }
+#end .brand { gap: 26px; }
+#end .mark { width: 92px; height: 92px; border-radius: 24px; font-size: 45px; border-width: 2px; }
+#end .wordmark { font-size: 92px; letter-spacing: .02em; color: #f6f7f9; }
+#end .rule { width: 84px; height: 1.5px; margin: 34px 0 30px; background: var(--gold); transform-origin: 50% 50%; }
+#end h2 { margin: 0; font: 600 52px/1.3 var(--mincho); letter-spacing: .09em; color: #eef1f4; }
+#end .meta { margin-top: 36px; font: 400 23px/1 var(--gothic); letter-spacing: .1em; color: var(--muted); }
+#end .meta em { font-style: normal; color: var(--gold); margin: 0 16px; }
+#end .url { margin-top: 44px; padding: 17px 34px 16px; border-radius: 40px; border: 1px solid rgba(229,194,118,.55);
+  font: 500 28px/1 var(--latin); letter-spacing: .05em; color: var(--gold-strong); background: rgba(229,194,118,.06); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="glow" id="glow-a"></div>
+  <div class="glow" id="glow-b"></div>
+  <div id="world">
+    <div id="dots"></div>
+
+    <div id="cover">
+      <div class="brand"><span class="mark">勤</span><span class="wordmark">EdgeKintai</span></div>
+      <h1>勤怠を、<br>もっと軽く。</h1>
+      <div class="rule"></div>
+      <p>Cloudflare Workers と D1 で動く、<br>チームのための勤怠管理。</p>
+      <div class="tags">OPEN SOURCE　·　MIT</div>
+    </div>
+
+    <div class="win" id="win-main" style="left:0;top:0">
+      <div class="bar"><i></i><i></i><i></i><div class="url">kintai.example.com</div></div>
+      <div class="view">
+        <iframe id="f-tb" data-snap="today-before"></iframe>
+        <iframe id="f-tw" data-snap="today-working"></iframe>
+        <iframe id="f-td" data-snap="today-done"></iframe>
+        <iframe id="f-cal" data-snap="calendar"></iframe>
+        <iframe id="f-sum" data-snap="summary"></iframe>
+        <iframe id="f-sumx" data-snap="summary-excel-ready"></iframe>
+      </div>
+      <div class="shade" id="shade-main"></div>
+    </div>
+
+        <div class="tab" id="tab-xl" style="left:1452px;top:-56px"><b>XLSX</b><span id="xl-name"></span></div>
+    <div class="sheet" id="sheet-xl" style="left:1452px;top:-24px;width:1180px;height:1274px"><img id="img-xl" src="../assets/out/excel-quicklook.png" alt=""></div>
+    <div class="tab" id="tab-a4" style="left:1716px;top:316px"><b>A4</b>印刷 / PDF 保存</div>
+    <div class="sheet" id="sheet-a4" style="left:1700px;top:350px;width:720px;height:1018px"><img id="img-a4" src="../assets/out/summary-a4.png" alt=""></div>
+
+    <div class="phone" id="phone-a" style="left:1620px;top:1500px"><div class="screen"><div class="island"></div>
+      <iframe id="f-pad" data-snap="phone-today-dark"></iframe><iframe id="f-pal" data-snap="phone-today-light"></iframe></div></div>
+    <div class="phone" id="phone-b" style="left:2062px;top:1562px"><div class="screen"><div class="island"></div>
+      <iframe id="f-pbd" data-snap="phone-calendar-dark"></iframe><iframe id="f-pbl" data-snap="phone-calendar-light"></iframe></div></div>
+    <div class="touch" id="touch"><i></i></div>
+
+    <div class="win" id="win-admin" style="left:0;top:1440px">
+      <div class="bar"><i></i><i></i><i></i><div class="url">kintai.example.com</div></div>
+      <div class="view"><iframe id="f-adm" data-snap="admin"></iframe></div>
+      <div class="shade" id="shade-admin"></div>
+    </div>
+    <div id="row-mark" style="border:1.5px solid var(--gold);border-radius:8px"></div>
+
+    <div id="deploy">
+      <div class="bar"><i></i><i></i><i></i></div>
+      <div class="body">
+        <div class="cmd"><span>$ </span><b id="typed" style="font-weight:500"></b><u id="caret"></u></div>
+        <ol id="steps"></ol>
+        <div class="foot"><span>CLOUDFLARE WORKERS + D1</span><b>WORKERS FREE</b></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="scrim"></div>
+  <div id="scrim-narrow"></div>
+  <div id="ring"><i></i></div>
+  <svg id="cursor" viewBox="0 0 34 34"><path d="M6 3.5 L6 27 L12.2 21.4 L16.4 30.6 L20.6 28.7 L16.5 19.7 L24.8 19.4 Z" fill="#fff" stroke="#0b0f13" stroke-width="1.8" stroke-linejoin="round"/></svg>
+  <div id="caps"></div>
+  <div id="dim"></div>
+  <div id="end"><div class="inner">
+    <div class="clip"><div class="brand rise"><span class="mark">勤</span><span class="wordmark">EdgeKintai</span></div></div>
+    <div class="rule" id="end-rule"></div>
+    <div class="clip"><h2 class="rise">勤怠を、もっと軽く。</h2></div>
+    <div class="meta fade">Cloudflare Workers + D1<em>·</em>Workers Free プランで利用可能<em>·</em>MIT License</div>
+    <div class="url fade">github.com/workHMZ/EdgeKintai</div>
+  </div></div>
+  <div id="vignette"></div>
+</div>
+
+<script>
+'use strict';
+const FPS = 60;
+const DURATION = 39.2;
+// Cue times (seconds), on a 96 BPM grid: a beat is 0.625 s, a bar 2.5 s. score.py mirrors these.
+const CUE = {
+  clockIn: 5.0, lapseA: 7.5, lapseB: 8.75, clockOut: 9.375, navCal: 10.625, wave: 10.8, navSum: 15.0, scrollA: 17.5, scrollB: 18.4,
+  excel: 19.375, sheet: 19.55, a4: 21.25, phones: 25.0, flip: 26.25, admin: 28.75, mark: 30.0, deploy: 32.5, steps: 33.4375, step: 0.3125,
+  board: 35.3, end: 36.25,
+};
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, u) => a + (b - a) * u;
+const prog = (t, a, b) => clamp((t - a) / (b - a));
+const io3 = (u) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
+const io5 = (u) => (u < 0.5 ? 16 * u ** 5 : 1 - Math.pow(-2 * u + 2, 5) / 2);
+const out3 = (u) => 1 - Math.pow(1 - u, 3);
+const out5 = (u) => 1 - Math.pow(1 - u, 5);
+const bump = (t, at, before = 0.07, after = 0.16) => (t < at ? prog(t, at - before, at) : 1 - prog(t, at, at + after));
+
+// ---- frames (saved DOM states of the real app) ---------------------------
+const ORIGIN = { // world position of each iframe's top-left corner
+  'f-tb': [0, 40], 'f-tw': [0, 40], 'f-td': [0, 40], 'f-cal': [0, 40], 'f-sum': [0, 40], 'f-sumx': [0, 40],
+  'f-adm': [0, 1480], 'f-pad': [1634, 1514], 'f-pal': [1634, 1514], 'f-pbd': [2076, 1576], 'f-pbl': [2076, 1576],
+};
+const F = {};
+const doc = (id) => F[id].contentDocument;
+function rect(id, sel, scroll = 0) {
+  const el = typeof sel === 'string' ? $(sel, doc(id)) : sel;
+  if (!el) throw new Error(`missing ${sel} in ${id}`);
+  const r = el.getBoundingClientRect();
+  return { x: ORIGIN[id][0] + r.x, y: ORIGIN[id][1] + r.y - scroll, w: r.width, h: r.height };
+}
+const union = (...rs) => {
+  const x = Math.min(...rs.map((r) => r.x)), y = Math.min(...rs.map((r) => r.y));
+  return { x, y, w: Math.max(...rs.map((r) => r.x + r.w)) - x, h: Math.max(...rs.map((r) => r.y + r.h)) - y };
+};
+const mid = (r) => [r.x + r.w / 2, r.y + r.h / 2];
+// Camera that puts `r` (world) inside `box` (screen px).
+function fit(r, box, maxZ = 9) {
+  const z = Math.min(box.w / r.w, box.h / r.h, maxZ);
+  return { x: r.x + r.w / 2 - (box.x + box.w / 2 - 960) / z, y: r.y + r.h / 2 - (box.y + box.h / 2 - 540) / z, z };
+}
+const drift = (c, dz = 1.018, dx = 0, dy = 0) => ({ x: c.x + dx, y: c.y + dy, z: c.z * dz });
+// Camera that puts world point (wx, wy) at screen point (sx, sy).
+const anchor = (wx, wy, sx, sy, z) => ({ x: wx - (sx - 960) / z, y: wy - (sy - 540) / z, z });
+
+let KEYS = [], CURSOR = [], CAPS = [], S = {};
+
+function loadFrames() {
+  return Promise.all($$('iframe').map((frame) => new Promise((done, fail) => {
+    F[frame.id] = frame;
+    frame.addEventListener('load', () => done(), { once: true });
+    frame.addEventListener('error', fail, { once: true });
+    frame.src = `../assets/snap/${frame.dataset.snap}.html`;
+  })));
+}
+
+function prepare() {
+  for (const id of Object.keys(F)) {
+    const d = doc(id);
+    const style = d.createElement('style');
+    style.textContent = `*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}
+      html{scrollbar-width:none} ::-webkit-scrollbar{display:none}
+      .metric-card strong,#current-time,#today-record-work{font-variant-numeric:tabular-nums}`;
+    d.head.append(style);
+  }
+  // Phones: the saved states are shown as a home-screen app, so the header gets the top safe-area inset it reads from env().
+  for (const id of ['f-pad', 'f-pal', 'f-pbd', 'f-pbl']) {
+    const d = doc(id);
+    const style = d.createElement('style');
+    style.textContent = `.app-header{padding-top:58px!important}
+      .film-status{position:fixed;inset:0 0 auto 0;height:54px;z-index:99;display:flex;justify-content:space-between;align-items:center;padding:8px 30px 0 44px;
+        font:600 16.5px/1 -apple-system,"SF Pro Text","Helvetica Neue",sans-serif;letter-spacing:.01em;color:var(--text)}
+      .film-status svg{height:13px;margin-left:6px;fill:currentColor}`;
+    d.head.append(style);
+    const bar = d.createElement('div');
+    bar.className = 'film-status';
+    bar.innerHTML = `<span>19:00</span><span><svg viewBox="0 0 19 13"><rect x="0" y="9" width="3.4" height="4" rx="1"/><rect x="5.2" y="6" width="3.4" height="7" rx="1"/><rect x="10.4" y="3" width="3.4" height="10" rx="1"/><rect x="15.6" y="0" width="3.4" height="13" rx="1"/></svg><svg viewBox="0 0 28 13"><rect x="0.6" y="0.6" width="23.8" height="11.8" rx="3.6" fill="none" stroke="currentColor" stroke-width="1.2" opacity=".45"/><rect x="2.4" y="2.4" width="20.2" height="8.2" rx="2"/><rect x="25.6" y="4.2" width="1.8" height="4.6" rx=".9" opacity=".5"/></svg></span>`;
+    d.body.append(bar);
+  }
+
+  // Toasts left over from earlier actions are removed; each state keeps only the one its action raised.
+  const toast = (id, text) => {
+    const region = $('#toast-region', doc(id));
+    let found = null;
+    for (const el of $$('.toast', region)) { if (!found && el.textContent.includes(text)) found = el; else el.remove(); }
+    return found;
+  };
+  S.toastIn = toast('f-tw', '勤務を記録');
+  S.toastOut = toast('f-td', '退勤を記録');
+  S.toastXl = toast('f-sumx', 'Excel');
+  for (const id of ['f-tb', 'f-cal', 'f-sum', 'f-adm', 'f-pad', 'f-pal', 'f-pbd', 'f-pbl']) toast(id, '\u0000');
+
+  // Summary: the details panel is scrolled into view inside the window.
+  const sum = doc('f-sum');
+  S.sumScroll = Math.round($('.summary-details-heading', sum).getBoundingClientRect().top - 150);
+  S.metrics = $$('.metric-card strong', sum).map((el) => ({ el, text: el.textContent }));
+  S.sumRows = $$('#summary-table-body tr', sum);
+  S.calDays = $$('.calendar-day', doc('f-cal')).map((el) => [...el.children].filter((c) => !c.classList.contains('calendar-date')));
+  const adm = doc('f-adm');
+  const admHeight = adm.documentElement.scrollHeight;
+  F['f-adm'].style.height = `${admHeight}px`;
+  F['f-adm'].parentElement.style.height = `${admHeight}px`;
+  S.admScroll = 0;
+  S.admRows = $$('#admin-overview-body tr', adm);
+
+  $('#xl-name').textContent = $('#excel-download-link', doc('f-sumx')).textContent;
+  const steps = ['検証', 'Cloudflare ログイン確認', 'D1 の作成・設定', 'スキーマ適用', 'SETUP_TOKEN の設定', 'デプロイ'];
+  $('#steps').innerHTML = steps.map((s) => `<li><svg viewBox="0 0 26 26"><circle cx="13" cy="13" r="11.5" fill="none" stroke="#3a4a57" stroke-width="1.5"/><path d="M7.6 13.4 L11.4 17 L18.6 9.4" fill="none" stroke="#e5c276" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" pathLength="1" stroke-dasharray="1" stroke-dashoffset="1"/></svg><span>${s}</span></li>`).join('');
+  S.steps = $$('#steps li');
+}
+
+function plan() {
+  const BOX = { x: 110, y: 64, w: 1700, h: 730 };       // above the caption
+  const FULL = { x: 100, y: 70, w: 1720, h: 900 };
+  const R = (id, sel, scroll) => rect(id, sel, scroll);
+
+  // -- today
+  const hero = R('f-tb', '.today-hero-header'), grid = R('f-tb', '.dashboard-grid');
+  const btnIn = R('f-tb', '#clock-in-button'), btnOut = R('f-tw', '#clock-out-button');
+  const facts = R('f-tw', '.record-facts'), badge = R('f-tw', '#today-record-badge'), clock = R('f-tb', '.today-hero-clock-box');
+  const recPanel = rect('f-tw', $('#today-record-badge', doc('f-tw')).closest('article'));
+  const T1 = fit(union(hero, grid), { x: 100, y: 60, w: 1720, h: 820 });
+  const T2 = fit({ x: btnIn.x + btnIn.w * 0.55, y: badge.y - 34, w: recPanel.x + recPanel.w - (btnIn.x + btnIn.w * 0.55) + 16, h: 330 }, BOX);
+  const T3 = fit(union(clock, facts, { x: btnOut.x, y: btnOut.y, w: 1, h: 1 }), { x: 150, y: 56, w: 1640, h: 760 });
+
+  // -- calendar
+  const cg = R('f-cal', '#calendar-grid'), ch = R('f-cal', '#page-calendar .page-heading');
+  const days = $$('.calendar-day', doc('f-cal'));
+  const dayRect = (n) => rect('f-cal', days[n - 1]);
+  const nav = R('f-tb', '.primary-nav');
+  const C1 = fit(union(nav, ch, cg), { x: 100, y: 30, w: 1720, h: 1000 });
+  const C2 = fit(union(dayRect(5), dayRect(16)), { x: 150, y: 70, w: 1620, h: 700 }, 2.15);
+  const C2b = fit(union(dayRect(13), dayRect(23)), { x: 150, y: 70, w: 1620, h: 700 }, 2.15);
+
+  // -- summary
+  const sm = union(R('f-sum', '#page-summary .page-heading'), R('f-sum', '#summary-extra'));
+  const S1 = fit(union(nav, sm), { x: 100, y: 34, w: 1720, h: 770 });
+  const xlBtn = R('f-sum', '#download-excel-button', S.sumScroll);
+  const S2 = fit({ x: xlBtn.x - 560, y: xlBtn.y - 70, w: 720, h: 330 }, BOX);
+
+  // -- sheets, phones, admin, deploy
+  const E1 = anchor(1452, -24, 790, 96, 1.25);
+  const E2 = anchor(1452, 150, 790, 60, 1.42);
+  const P1 = fit({ x: 1620, y: 1486, w: 860, h: 830 }, { x: 830, y: 30, w: 1070, h: 1020 });
+  const admPanel = rect('f-adm', $('#admin-overview-body', doc('f-adm')).closest('section'), S.admScroll);
+  const A1 = fit(admPanel, { x: 110, y: 80, w: 1700, h: 700 });
+  const bad = rect('f-adm', '#admin-overview-body tr.is-incomplete-row', S.admScroll);
+  S.badRow = bad;
+  const A2 = fit({ x: bad.x, y: bad.y - 150, w: bad.w * 0.82, h: 340 }, { x: 110, y: 50, w: 1700, h: 600 }, 2.0);
+  const dep = { x: -700, y: 1480, w: 640, h: $('#deploy').offsetHeight };
+  const D1 = fit(dep, { x: 1000, y: 70, w: 860, h: 820 }, 1.5);
+  const BOARD = fit({ x: -720, y: -80, w: 3400, h: 2660 }, { x: 40, y: 40, w: 1840, h: 1000 });
+
+  KEYS = [
+    [0, { x: 350, y: 470, z: 0.975 }], [2.6, { x: 356, y: 468, z: 0.992 }, 'lin'],
+    [3.7, T1, io3], [CUE.clockIn, drift(T1, 1.012), 'lin'], [5.7, T2, io3], [6.9, drift(T2, 1.02, 8, 0), 'lin'],
+    [CUE.lapseA, T3, io3], [9.95, drift(T3, 1.03), 'lin'],
+    [10.6, C1, io3], [12.5, drift(C1, 1.02), 'lin'], [13.3, C2, io3], [14.1, C2b, 'lin'],
+    [14.95, S1, io3], [18.4, drift(S1, 1.03), 'lin'], [19.15, S2, io3], [CUE.sheet, drift(S2, 1.01), 'lin'],
+    [20.8, E1, io3], [22.3, drift(E1, 1.015), 'lin'], [23.1, E2, io3], [23.9, drift(E2, 1.012), 'lin'],
+    [CUE.phones, P1, io5], [27.65, drift(P1, 1.035), 'lin'],
+    [CUE.admin, A1, io5], [29.6, drift(A1, 1.012), 'lin'], [30.3, A2, io3], [31.4, drift(A2, 1.02, 14, 0), 'lin'],
+    [CUE.deploy, D1, io5], [CUE.board, drift(D1, 1.03), 'lin'],
+    [36.5, BOARD, io5], [DURATION, drift(BOARD, 1.03), 'lin'],
+  ];
+
+  const navCal = mid(R('f-tb', '.nav-button[data-page="calendar"]')), navSum = mid(R('f-tb', '.nav-button[data-page="summary"]'));
+  const inC = mid(btnIn), outC = mid(btnOut), xlC = mid(xlBtn);
+  // [t0, t1, x, y]: glide to (x, y) between t0 and t1, then stay.
+  CURSOR = [
+    [0, 0, 760, 640], [3.9, 4.75, inC[0] + 18, inC[1] + 6], [8.5, 9.2, outC[0] + 14, outC[1] + 6],
+    [9.8, 10.5, navCal[0] + 8, navCal[1] + 6], [11.0, 11.7, 1020, 190], [14.3, 14.9, navSum[0] + 8, navSum[1] + 6],
+    [15.3, 16.0, 1090, 250], [18.5, 19.22, xlC[0] + 10, xlC[1] + 5],
+  ];
+  S.clicks = [CUE.clockIn, CUE.clockOut, CUE.navCal, CUE.navSum, CUE.excel];
+  S.btnIn = $('#clock-in-button', doc('f-tb'));
+  S.btnOut = $('#clock-out-button', doc('f-tw'));
+  S.xlBtn = $('#download-excel-button', doc('f-sum'));
+  S.xlFrom = xlBtn;
+  const theme = rect('f-pad', '#theme-button');
+  S.themeAt = mid(theme);
+
+  const caps = [
+    [5.5, 7.15, 'CLOCK IN / OUT', '出勤は、ワンタップ。', ''],
+    [7.45, 10.25, 'CLOCK IN / OUT', '実働時間は、自動で計算。', ''],
+    [11.2, 14.5, 'CALENDAR', 'ひと月の勤務が、ひと目で。', '出社・在宅・有給・祝日を色分け'],
+    [15.45, 19.2, 'MONTHLY REPORT', '月次集計も、自動で。', '実働時間・勤務日数・交通費をまとめて'],
+    [20.7, 23.75, 'EXPORT', '出勤簿は、<br>そのまま Excel に。', 'A4 印刷・PDF 保存にも対応', true],
+    [25.2, 27.6, 'MOBILE', 'スマートフォンでも、<br>そのまま打刻。', 'ダーク／ライトテーマ', true],
+    [28.95, 31.35, 'ADMINISTRATION', 'チームの一か月を、まとめて確認。', '未完了の打刻も、ひと目で'],
+    [32.7, 35.15, 'DEPLOY', 'Workers と D1 だけで動く。', 'Workers Free プランで利用可能'],
+  ];
+  $('#caps').innerHTML = caps.map(([, , eye, head, sub]) => `<div class="cap" style="position:absolute"><div class="eye"><i></i><span>${eye}</span></div><div class="clip"><h2>${head}</h2></div><p>${sub || '&nbsp;'}</p></div>`).join('');
+  CAPS = caps.map(([a, b, , , , narrow], i) => { const el = $('#caps').children[i]; return { a, b, narrow, el, eye: $('.eye', el), h: $('h2', el), p: $('p', el) }; });
+}
+
+// ---- per-frame state ------------------------------------------------------
+function camera(t) {
+  let i = 0;
+  while (i < KEYS.length - 2 && t >= KEYS[i + 1][0]) i++;
+  const [ta, a] = KEYS[i], [tb, b, ease] = KEYS[i + 1];
+  let u = prog(t, ta, tb);
+  if (typeof ease === 'function') u = ease(u);
+  return { x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u), z: Math.exp(lerp(Math.log(a.z), Math.log(b.z), u)) };
+}
+const show = (id, a) => { const s = F[id].style; s.visibility = a > 0.001 ? 'visible' : 'hidden'; s.opacity = a; };
+const two = (n) => String(n).padStart(2, '0');
+// Seconds since midnight shown by the live clock: real time, except for the 10:00 → 19:00 lapse.
+function clockSeconds(t) {
+  if (t < CUE.lapseA) return 36000 + (t - (CUE.clockIn - 0.15));
+  if (t < CUE.lapseB) return lerp(36000 + (CUE.lapseA - CUE.clockIn + 0.15), 68401, io3(prog(t, CUE.lapseA, CUE.lapseB)));
+  return 68401 + (t - CUE.lapseB);
+}
+function countText(text, u) {
+  let m;
+  if ((m = /^(\d+):(\d\d)$/.exec(text))) { const v = Math.round((+m[1] * 60 + +m[2]) * u); return `${Math.floor(v / 60)}:${two(v % 60)}`; }
+  if ((m = /^([^\d]*)([\d,]+)(.*)$/.exec(text))) return `${m[1]}${Math.round(+m[2].replace(/,/g, '') * u).toLocaleString('en-US')}${m[3]}`;
+  return text;
+}
+function toastState(el, t, at, hold = 2.1) {
+  if (!el) return;
+  const a = prog(t, at, at + 0.17) * (1 - prog(t, at + hold, at + hold + 0.3));
+  el.style.opacity = a;
+  el.style.transform = `translateY(${(1 - out3(prog(t, at, at + 0.17))) * 10}px)`;
+}
+
+function render(t) {
+  const cam = camera(t);
+  $('#world').style.transform = `translate(${960 - cam.x * cam.z}px, ${540 - cam.y * cam.z}px) scale(${cam.z})`;
+  const toScreen = (x, y) => [960 + (x - cam.x) * cam.z, 540 + (y - cam.y) * cam.z];
+  const day = prog(t, CUE.lapseA, CUE.lapseB);
+  $('#glow-a').style.transform = `translate(${-700 - cam.x * 0.09 + day * 900}px, ${-900 - cam.y * 0.09}px)`;
+  $('#glow-b').style.transform = `translate(${700 - cam.x * 0.06}px, ${300 - cam.y * 0.06}px)`;
+  $('#dots').style.opacity = clamp((cam.z - 0.5) / 0.4) * 0.9;
+
+  // -- main window: which saved state is on screen
+  const calIn = prog(t, CUE.navCal + 0.06, CUE.navCal + 0.14), sumIn = prog(t, CUE.navSum + 0.06, CUE.navSum + 0.14);
+  const tIn = CUE.clockIn + 0.12, tOut = CUE.clockOut + 0.14, tXl = CUE.excel + 0.2;
+  show('f-tb', t < tIn ? 1 : 0);
+  show('f-tw', t >= tIn && t < tOut ? 1 : 0);
+  show('f-td', t >= tOut && calIn < 1 ? 1 : 0);
+  show('f-cal', sumIn < 1 ? calIn : 0);
+  show('f-sum', t < tXl ? sumIn : 0);
+  show('f-sumx', t >= tXl ? 1 : 0);
+
+  // -- today: live clock, elapsed time, button presses, toasts
+  const sec = clockSeconds(t), whole = Math.floor(sec);
+  const hms = `${two(Math.floor(whole / 3600))}:${two(Math.floor(whole / 60) % 60)}:${two(whole % 60)}`;
+  for (const id of ['f-tb', 'f-tw', 'f-td']) $('#current-time', doc(id)).textContent = hms;
+  $('#clock-in-time', doc('f-tb')).value = hms.slice(0, 5);
+  $('#clock-in-time', doc('f-tw')).value = hms.slice(0, 5);
+  const worked = Math.max(0, Math.floor(whole / 60) - 600);
+  $('#today-record-work', doc('f-tw')).textContent = `${Math.floor(worked / 60)}:${two(worked % 60)}`;
+  S.btnIn.style.transform = `scale(${1 - 0.035 * bump(t, CUE.clockIn)})`;
+  S.btnOut.style.transform = `scale(${1 - 0.035 * bump(t, CUE.clockOut)})`;
+  toastState(S.toastIn, t, tIn + 0.1, 1.6);
+  toastState(S.toastOut, t, tOut + 0.1, 0.9);
+
+  // -- calendar: the month fills in day by day
+  S.calDays.forEach((parts, i) => {
+    const u = out3(prog(t, CUE.wave + i * 0.042, CUE.wave + i * 0.042 + 0.3));
+    parts.forEach((el, k) => {
+      const v = out3(prog(t, CUE.wave + i * 0.042 + k * 0.07, CUE.wave + i * 0.042 + k * 0.07 + 0.3));
+      el.style.opacity = v;
+      el.style.transform = k === 0 ? `scale(${lerp(0.7, 1, u)})` : `translateY(${(1 - v) * 5}px)`;
+    });
+  });
+
+  // -- summary: totals count up, then the page scrolls to the daily details
+  S.metrics.forEach(({ el, text }, i) => { el.textContent = countText(text, out3(prog(t, CUE.navSum + 0.25 + i * 0.07, CUE.navSum + 1.35 + i * 0.07))); });
+  const scroll = Math.round(S.sumScroll * io3(prog(t, CUE.scrollA, CUE.scrollB)) * 2) / 2;
+  F['f-sum'].contentWindow.scrollTo(0, scroll);
+  F['f-sumx'].contentWindow.scrollTo(0, S.sumScroll);
+  S.sumRows.forEach((row, i) => { const v = out3(prog(t, CUE.scrollA + 0.25 + i * 0.03, CUE.scrollA + 0.6 + i * 0.03)); row.style.opacity = v; row.style.transform = `translateY(${(1 - v) * 8}px)`; });
+  S.xlBtn.style.transform = `scale(${1 - 0.05 * bump(t, CUE.excel)})`;
+  toastState(S.toastXl, t, tXl + 0.05, 1.2);
+
+  // -- sheets: the real .xlsx and the A4 print-out leave the window
+  const xp = prog(t, CUE.sheet, CUE.sheet + 1.2), xu = io3(xp), xl = $('#sheet-xl');
+  const sx = lerp(S.xlFrom.x + S.xlFrom.w / 2, 1452, xu), sy = lerp(S.xlFrom.y + S.xlFrom.h / 2, -24, xu) - Math.sin(Math.PI * xp) * 70;
+  xl.style.left = '0'; xl.style.top = '0';
+  xl.style.transform = `translate(${sx}px, ${sy}px) rotate(${lerp(-10, -1.4, out3(xp))}deg) scale(${lerp(0.03, 1, xu)})`;
+  xl.style.opacity = prog(t, CUE.sheet, CUE.sheet + 0.12);
+  const au = out5(prog(t, CUE.a4, CUE.a4 + 1.0)), a4 = $('#sheet-a4');
+  a4.style.left = '0'; a4.style.top = '0';
+  a4.style.transform = `translate(${lerp(2460, 1700, au)}px, ${lerp(520, 350, au)}px) rotate(${lerp(7, 2.2, au)}deg)`;
+  a4.style.opacity = prog(t, CUE.a4, CUE.a4 + 0.2);
+  const tabX = $('#tab-xl'), tabA = $('#tab-a4');
+  tabX.style.opacity = prog(t, CUE.sheet + 0.8, CUE.sheet + 1.2); tabX.style.transform = 'rotate(-1.4deg)';
+  tabA.style.opacity = prog(t, CUE.a4 + 0.7, CUE.a4 + 1.1); tabA.style.transform = 'rotate(2.2deg)';
+
+  // -- phones: dark to light, revealed from the theme button
+  const fu = prog(t, CUE.flip, CUE.flip + 0.75), fv = prog(t, CUE.flip + 0.14, CUE.flip + 0.89);
+  const [tx, ty] = [S.themeAt[0] - ORIGIN['f-pad'][0], S.themeAt[1] - ORIGIN['f-pad'][1]];
+  F['f-pal'].style.clipPath = `circle(${io3(fu) * 1000}px at ${tx}px ${ty}px)`;
+  F['f-pbl'].style.clipPath = `circle(${io3(fv) * 1000}px at ${tx}px ${ty}px)`;
+  const touch = $('#touch'), tp = prog(t, CUE.flip - 0.22, CUE.flip + 0.3);
+  touch.style.transform = `translate(${S.themeAt[0]}px, ${S.themeAt[1]}px) scale(${lerp(0.5, 1.25, out3(tp))})`;
+  touch.style.opacity = Math.sin(Math.PI * tp) * 0.95;
+
+  // -- admin: monthly overview, with the unfinished punch picked out
+  S.admRows.forEach((row, i) => { const v = out3(prog(t, CUE.admin - 0.3 + i * 0.1, CUE.admin + 0.1 + i * 0.1)); row.style.opacity = v; row.style.transform = `translateY(${(1 - v) * 10}px)`; });
+  const mark = $('#row-mark'), mu = out3(prog(t, CUE.mark, CUE.mark + 0.4)), b = S.badRow, pad = lerp(14, 3, mu);
+  Object.assign(mark.style, { left: `${b.x + 6 - pad}px`, top: `${b.y - pad}px`, width: `${b.w - 12 + pad * 2}px`, height: `${b.h + pad * 2}px`, opacity: mu * (1 - prog(t, CUE.deploy - 0.7, CUE.deploy - 0.3)) });
+
+  // -- deploy card
+  const cmd = 'npm run deploy:cf', typed = Math.round(prog(t, CUE.deploy, CUE.deploy + 0.72) * cmd.length);
+  $('#typed').textContent = cmd.slice(0, typed);
+  $('#caret').style.opacity = typed < cmd.length || Math.floor((t - CUE.deploy) * 2.2) % 2 === 0 ? 1 : 0;
+  S.steps.forEach((li, i) => {
+    const u = prog(t, CUE.steps + i * CUE.step, CUE.steps + i * CUE.step + 0.24);
+    $('path', li).style.strokeDashoffset = 1 - out3(u);
+    $('circle', li).style.stroke = u > 0 ? `rgba(229,194,118,${0.35 + 0.5 * u})` : '#3a4a57';
+    $('span', li).style.color = u > 0.5 ? '#e8edf1' : '#96a4af';
+  });
+
+  // -- cursor (world space, so it stays on the interface while the camera moves)
+  let cx = CURSOR[0][2], cy = CURSOR[0][3];
+  for (let i = 1; i < CURSOR.length; i++) {
+    const [a, b2, x, y] = CURSOR[i];
+    if (t <= a) break;
+    const u = io3(prog(t, a, b2)), arc = Math.sin(Math.PI * u) * Math.min(38, Math.hypot(x - cx, y - cy) * 0.07);
+    const nx = lerp(cx, x, u), ny = lerp(cy, y, u) - arc;
+    cx = nx; cy = ny;
+  }
+  const [px, py] = toScreen(cx, cy);
+  let press = 0;
+  for (const c of S.clicks) press = Math.max(press, bump(t, c, 0.06, 0.14));
+  const cur = $('#cursor');
+  cur.style.transform = `translate(${px - 6}px, ${py - 3.5}px) scale(${1.25 * (1 - 0.12 * press)})`;
+  cur.style.opacity = prog(t, 3.55, 3.9) * (1 - prog(t, CUE.sheet + 0.2, CUE.sheet + 0.5));
+  let ringU = -1;
+  for (const c of S.clicks) if (t >= c && t < c + 0.5) ringU = (t - c) / 0.5;
+  const ring = $('#ring');
+  ring.style.transform = `translate(${px}px, ${py}px) scale(${ringU < 0 ? 0 : lerp(0.35, 1.7, out3(ringU))})`;
+  ring.style.opacity = ringU < 0 ? 0 : (1 - ringU) * 0.9;
+
+  // -- captions
+  let scrim = 0, narrow = 0;
+  for (const c of CAPS) {
+    const inU = prog(t, c.a, c.a + 0.6), outU = prog(t, c.b, c.b + 0.32), a = (inU > 0 ? 1 : 0) * (1 - outU);
+    c.el.style.visibility = a > 0 ? 'visible' : 'hidden';
+    c.el.style.opacity = 1 - outU;
+    c.el.style.transform = `translateY(${-outU * 12}px)`;
+    c.eye.style.opacity = prog(t, c.a, c.a + 0.3);
+    c.eye.style.transform = `translateX(${(1 - out3(prog(t, c.a, c.a + 0.45))) * -16}px)`;
+    c.h.style.transform = `translateY(${(1 - out5(prog(t, c.a + 0.06, c.a + 0.7))) * 108}%)`;
+    c.p.style.opacity = prog(t, c.a + 0.35, c.a + 0.75);
+    const s = prog(t, c.a - 0.1, c.a + 0.35) * (1 - prog(t, c.b, c.b + 0.4));
+    if (c.narrow) narrow = Math.max(narrow, s); else scrim = Math.max(scrim, s);
+  }
+  $('#scrim').style.opacity = scrim;
+  $('#scrim-narrow').style.opacity = narrow;
+  // The window the camera has left steps back; the admin window lights up on arrival.
+  $('#shade-main').style.opacity = 0.74 * prog(t, CUE.sheet + 0.2, CUE.sheet + 1.1) * (1 - prog(t, CUE.board, CUE.board + 0.8));
+  $('#shade-admin').style.opacity = 0.74 * (1 - prog(t, CUE.admin - 0.9, CUE.admin - 0.1));
+
+  // -- end card
+  const e = CUE.end;
+  $('#dim').style.opacity = prog(t, e - 0.5, e + 0.5);
+  const end = $('#end');
+  end.style.visibility = t > e ? 'visible' : 'hidden';
+  $$('.rise', end).forEach((el, i) => { el.style.transform = `translateY(${(1 - out5(prog(t, e + 0.1 + i * 0.22, e + 0.9 + i * 0.22))) * 112}%)`; });
+  $('#end-rule').style.transform = `scaleX(${out5(prog(t, e + 0.3, e + 1.0))})`;
+  $$('.fade', end).forEach((el, i) => { const v = prog(t, e + 0.7 + i * 0.16, e + 1.15 + i * 0.16); el.style.opacity = v; el.style.transform = `translateY(${(1 - out3(v)) * 10}px)`; });
+}
+
+window.FPS = FPS;
+window.DURATION = DURATION;
+window.CUE = CUE;
+window.render = render;
+window.ready = (async () => {
+  await loadFrames();
+  await document.fonts.ready;
+  await Promise.all($$('img').map((img) => img.decode()));
+  prepare();
+  plan();
+  render(0);
+  return true;
+})();
+</script>
+</body>
+</html>
